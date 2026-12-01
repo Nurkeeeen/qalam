@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "qalam-backend",
+      "runtimeExecutable": "C:/Users/User/Desktop/project two/.venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "uvicorn", "qalam.main:app", "--port", "8000", "--app-dir", "C:/Users/User/Desktop/project two/app/backend"],
+      "port": 8000
+    },
+    {
+      "name": "qalam-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "C:/Users/User/Desktop/project two/app/frontend", "run", "dev"],
+      "port": 5173
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth";
+import { useI18n } from "../i18n";
+import { ErrorBox } from "../components/ui";
+
+export function Login() {
+  const { t } = useI18n();
+  const { login } = useAuth();
+  const nav = useNavigate();
+  const [f, setF] = useState({ email: "", password: "" });
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      const u = await login(f.email, f.password);
+      nav(u.role === "admin" ? "/admin" : "/me/orders");
+    } catch (err) { setError((err as Error).message); }
+  };
+  return (
+    <form onSubmit={submit} className="card mx-auto max-w-md space-y-4">
+      <h1 className="text-2xl font-bold">{t("auth.loginTitle")}</h1>
+      <ErrorBox error={error} />
+      <div><label className="label" htmlFor="email">{t("auth.email")}</label>
+        <input id="email" className="input" type="email" required autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
+      <div><label className="label" htmlFor="pw">{t("auth.password")}</label>
+        <input id="pw" className="input" type="password" required autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
+      <button className="btn-primary w-full">{t("nav.login")}</button>
+      <p className="text-xs text-slate-500">{t("auth.demoHint")}</p>
+      <Link to="/register" className="block text-center text-sm text-brand-600">{t("nav.register")}</Link>
+    </form>
+  );
+}
+
+export function Register() {
+  const { t } = useI18n();
+  const { register } = useAuth();
+  const nav = useNavigate();
+  const [f, setF] = useState({ email: "", password: "", name: "", role: "customer" as "customer" | "designer" });
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      const u = await register(f);
+      nav(u.role === "designer" ? "/me/profile" : "/orders/new");
+    } catch (err) { setError((err as Error).message); }
+  };
+  return (
+    <form onSubmit={submit} className="card mx-auto max-w-md space-y-4">
+      <h1 className="text-2xl font-bold">{t("auth.registerTitle")}</h1>
+      <ErrorBox error={error} />
+      <fieldset>
+        <legend className="label">{t("auth.role")}</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {(["customer", "designer"] as const).map((r) => (
+            <button type="button" key={r} onClick={() => setF({ ...f, role: r })} aria-pressed={f.role === r}
+              className={`rounded-lg border-2 py-3 text-sm font-semibold ${f.role === r ? "border-brand-500 bg-brand-50" : "border-slate-200"}`}>{t(`auth.${r}`)}</button>
+          ))}
+        </div>
+      </fieldset>
+      <div><label className="label" htmlFor="name">{t("auth.name")}</label>
+        <input id="name" className="input" required minLength={2} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></div>
+      <div><label className="label" htmlFor="email">{t("auth.email")}</label>
+        <input id="email" className="input" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
+      <div><label className="label" htmlFor="pw">{t("auth.password")}</label>
+        <input id="pw" className="input" type="password" required minLength={8} autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
+      <button className="btn-primary w-full">{t("nav.register")}</button>
+    </form>
+  );
+}

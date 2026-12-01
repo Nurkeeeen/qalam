@@ -1,0 +1,150 @@
+from datetime import date, datetime, timezone
+
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .db import Base
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+# Локальные категории MVP (код → используется во фронтенде для перевода)
+CATEGORIES = ["branding", "logo", "social", "menu", "packaging", "web", "illustration"]
+
+ROLES = ["designer", "customer", "admin"]
+
+# Статусы заказа: open → awaiting_payment → in_progress → review → completed; open → cancelled
+ORDER_STATUSES = ["open", "awaiting_payment", "in_progress", "review", "completed", "cancelled"]
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    name: Mapped[str] = mapped_column(String(120))
+    role: Mapped[str] = mapped_column(String(20))
+    is_blocked: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    profile: Mapped["DesignerProfile | None"] = relationship(back_populates="user", uselist=False)
+
+
+class DesignerProfile(Base):
+    __tablename__ = "designer_profiles"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    bio: Mapped[str] = mapped_column(Text, default="")
+    city: Mapped[str] = mapped_column(String(80), default="")
+    categories: Mapped[str] = mapped_column(String(255), default="")  # через запятую
+    rating_avg: Mapped[float] = mapped_column(Float, default=0.0)
+    rating_count: Mapped[int] = mapped_column(Integer, default=0)
+
+    user: Mapped[User] = relationship(back_populates="profile")
+    portfolio: Mapped[list["PortfolioItem"]] = relationship(cascade="all, delete-orphan")
+    services: Mapped[list["Service"]] = relationship(cascade="all, delete-orphan")
+
+    @property
+    def category_list(self) -> list[str]:
+        return [c for c in self.categories.split(",") if c]
+
+    @property
+    def min_price(self) -> int | None:
+        return min((s.price_kzt for s in self.services), default=None)
+
+
+class PortfolioItem(Base):
+    __tablename__ = "portfolio_items"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    designer_id: Mapped[int] = mapped_column(ForeignKey("designer_profiles.user_id"), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    image_url: Mapped[str] = mapped_column(String(500))
+    category: Mapped[str] = mapped_column(String(40))
+
+
+class Service(Base):
+    __tablename__ = "services"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    designer_id: Mapped[int] = mapped_column(ForeignKey("designer_profiles.user_id"), index=True)
+    title: Mapped[str] = mapped_column(String(160))
+    category: Mapped[str] = mapped_column(String(40))
+    price_kzt: Mapped[int] = mapped_column(Integer)
+
+
+class Order(Base):
+    __tablename__ = "orders"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    designer_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    title: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str] = mapped_column(Text)
+    category: Mapped[str] = mapped_column(String(40), index=True)
+    budget_kzt: Mapped[int] = mapped_column(Integer)
+    deadline: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(30), default="open", index=True)
+    price_agreed_kzt: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    paid: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    customer: Mapped[User] = relationship(foreign_keys=[customer_id])
+    designer: Mapped[User | None] = relationship(foreign_keys=[designer_id])
+
+
+class OrderResponse(Base):
+    __tablename__ = "order_responses"
+    __table_args__ = (UniqueConstraint("order_id", "designer_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True)
+    designer_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    message: Mapped[str] = mapped_column(Text)
+    price_kzt: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    designer: Mapped[User] = relationship()
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    author: Mapped[User] = relationship()
+
+
+class Attachment(Base):
+    __tablename__ = "attachments"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True)
+    uploader_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    filename: Mapped[str] = mapped_column(String(255))
+    stored_name: Mapped[str] = mapped_column(String(255))
+    size: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class DemoPayment(Base):
+    """Запись об ИМИТАЦИИ оплаты. Данные карты не принимаются и не хранятся — только способ и сумма."""
+
+    __tablename__ = "demo_payments"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), unique=True)
+    method: Mapped[str] = mapped_column(String(20))  # kaspi | card | halyk
+    amount_kzt: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Review(Base):
+    __tablename__ = "reviews"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), unique=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    designer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    rating: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    author: Mapped[User] = relationship(foreign_keys=[author_id])

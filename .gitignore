@@ -43,3 +43,6 @@ desktop.ini
 
 # Claude Code (локальные настройки)
 .claude/settings.local.json
+qalam.db
+uploads/
+*.tsbuildinfo

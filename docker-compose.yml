@@ -1,0 +1,34 @@
+# Запуск: docker compose up --build   → http://localhost:8080
+# Мониторинг (ЛЗ 11): docker compose --profile monitoring up -d  → Uptime Kuma на http://localhost:3001
+services:
+  backend:
+    build: ./app/backend
+    environment:
+      QALAM_SECRET: ${QALAM_SECRET:?Задайте QALAM_SECRET в .env (см. .env.example)}
+      QALAM_CORS: http://localhost:8080
+      OLLAMA_URL: ${OLLAMA_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    volumes:
+      - qalam-data:/data
+    restart: unless-stopped
+
+  frontend:
+    build: ./app/frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  uptime-kuma:
+    image: louislam/uptime-kuma:1.23.16
+    profiles: ["monitoring"]
+    ports:
+      - "3001:3001"
+    volumes:
+      - kuma-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  qalam-data:
+  kuma-data:
