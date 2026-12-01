@@ -1,0 +1,45 @@
+# Секреты
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+playwright-report/
+test-results/
+
+# Данные и БД
+*.sqlite
+*.sqlite3
+*.db
+
+# Office lock-файлы
+~$*
+.~lock.*
+
+# ОС / IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Claude Code (локальные настройки)
+.claude/settings.local.json
