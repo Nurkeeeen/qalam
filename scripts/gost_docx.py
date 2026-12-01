@@ -247,7 +247,14 @@ def render_markdown(doc, md: str, base: Path):
             p = doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.first_line_indent = Cm(0)
-            p.add_run().add_picture(str(base / m.group(2)), width=Cm(15.5))
+            img_path = base / m.group(2)
+            from PIL import Image as _PIL
+
+            with _PIL.open(img_path) as im:
+                ratio = im.height / im.width
+            # по ширине 15,5 см, но не выше 22 см (чтобы рисунок помещался на страницу А4)
+            size = {"height": Cm(22)} if ratio * 15.5 > 22 else {"width": Cm(15.5)}
+            p.add_run().add_picture(str(img_path), **size)
             _caption(doc, m.group(1), align=WD_ALIGN_PARAGRAPH.CENTER)
             i += 1
             continue

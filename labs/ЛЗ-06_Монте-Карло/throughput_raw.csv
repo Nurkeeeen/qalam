@@ -1,0 +1,157 @@
+number,author,merged_at,title
+2530,YuriiMotov,2026-11-26T09:41:21Z,🔒️ Generate GH actions workflow lockfile and bump Zizmor
+2523,pr-submit[bot],2026-11-03T11:00:38Z,⬆ Bump pre-commit hooks
+2517,tiangolo,2026-10-15T16:04:29Z,🎨 Enable Ruff formatting for Python in Markdown
+2509,YuriiMotov,2026-10-08T15:50:26Z,⬆️ Migrate `@tanstack/react-table` to 9.x
+2501,pr-submit[bot],2026-10-03T05:39:29Z,⬆ Bump pre-commit hooks
+2471,pr-submit[bot],2026-09-01T12:36:08Z,⬆ Bump pre-commit hooks
+2460,tiangolo,2026-08-28T11:53:10Z,♻️ Simplify database readiness checks
+2459,YuriiMotov,2026-08-27T17:18:30Z,⬆️ Bump Typer min version to `0.26.1`
+2458,YuriiMotov,2026-08-25T17:07:32Z,⬆️ Bump setup-uv action to 10.0.1
+2453,alejsdev,2026-08-21T19:41:27Z,✅ Simplify password reset E2E tests
+2452,alejsdev,2026-08-21T11:25:04Z,📝 Update README.md with Mailpit and React Email
+2451,alejsdev,2026-08-21T11:09:48Z,💄 Refactor email templates and components for improved styling
+2450,chris-bs23,2026-08-21T11:09:32Z,🐛 Fix Sonner toast theme sync
+2442,tiangolo,2026-08-12T09:25:41Z,📝 Simplify project documentation
+2441,pr-submit[bot],2026-08-12T08:46:45Z,🔖 Release version 0.12.0
+2440,tiangolo,2026-08-12T07:28:43Z,🐳 Include frontend assets in Docker build context
+2439,tiangolo,2026-08-12T07:19:46Z,👷 Migrate automatic labels to Latest Changes
+2438,tiangolo,2026-08-11T21:16:35Z,☁️ Add FastAPI Cloud deployment
+2437,pr-submit[bot],2026-08-11T19:57:15Z,🔖 Release version 0.11.1
+2436,alejsdev,2026-08-17T08:38:39Z,♻️ Replace Mailcatcher with Mailpit for local email testing
+2435,tiangolo,2026-08-11T19:35:46Z,♻️ Simplify Docker Compose deployment
+2434,pr-submit[bot],2026-08-11T09:29:32Z,🔖 Release version 0.11.0
+2431,tiangolo,2026-08-11T08:53:24Z,👷 Add release automation
+2430,tiangolo,2026-08-10T22:01:36Z,♻️ Remove Copier project generation
+2429,tiangolo,2026-08-10T21:42:37Z,♻️ Simplify CORS configuration
+2428,tiangolo,2026-08-10T21:33:17Z,📝 Remove obsolete local domain setup
+2427,tiangolo,2026-08-10T21:22:00Z,♻️ Use `FASTAPI_ENV` for development
+2426,tiangolo,2026-08-10T21:09:54Z,"♻️ Run database setup explicitly before startup, no need for prestart"
+2425,tiangolo,2026-08-10T20:52:32Z,♻️ Require explicit SECRET_KEY
+2424,tiangolo,2026-08-10T20:42:30Z,👷 Remove legacy label check
+2423,tiangolo,2026-08-10T20:38:15Z,♻️ Simplify uv workspace setup
+2422,tiangolo,2026-08-10T17:43:12Z,✅ Fix sign-up test race
+2421,alejsdev,2026-08-10T17:59:35Z,✨ Add react-email for email templates
+2420,tiangolo,2026-08-10T18:01:13Z,♻️ Use FastAPI entrypoint in Compose
+2419,tiangolo,2026-08-10T16:46:19Z,📝 Clarify environment configuration
+2418,tiangolo,2026-08-10T16:33:51Z,♻️ Require non-empty Compose configuration
+2417,tiangolo,2026-08-10T16:17:29Z,♻️ Simplify optional environment configuration
+2416,tiangolo,2026-08-10T15:56:34Z,♻️ Simplify Copier environment configuration
+2415,tiangolo,2026-08-10T15:39:59Z,♻️ Simplify environment defaults
+2414,tiangolo,2026-08-10T15:23:48Z,♻️ Simplify local development workflow
+2413,tiangolo,2026-08-09T20:26:19Z,♻️ Simplify environment configuration
+2412,tiangolo,2026-08-09T18:21:42Z,"♻️ Simplify Traefik deployment, make it part of the stack"
+2411,tiangolo,2026-08-08T22:47:39Z,🔐 Use PR Submit for pull requests
+2410,tiangolo,2026-08-08T22:28:18Z,👷 Use GitHub CLI for Git authentication
+2409,tiangolo,2026-08-08T21:23:30Z,👷 Use PR Push commit identity
+2407,tiangolo,2026-08-08T16:07:40Z,🔒 Replace pre-commit PAT with PR Push
+2403,tiangolo,2026-08-06T13:10:23Z,🔥 Remove the old Latest Changes workflow
+2394,tiangolo,2026-07-30T19:45:36Z,👷 Improve workflows for private repos
+2393,tiangolo,2026-07-30T19:41:09Z,♻️ Serve frontend from FastAPI
+2392,tiangolo,2026-07-30T14:44:25Z,🔧 Refactor PostgreSQL env var config
+2389,tiangolo,2026-07-27T17:25:21Z,⬆️ Upgrade latest-changes to 0.7.1
+2388,YuriiMotov,2026-08-07T16:25:29Z,⬆️ Bump `@hey-api/openapi-ts` from 0.73.0 to 0.97.3 and migrate to new client
+2384,istoutjesdijk,2026-08-14T17:22:05Z,🐛 Add background to the sticky layout header
+2382,tiangolo,2026-07-14T09:10:00Z,⬆ Bump pre-commit hooks
+2375,tiangolo,2026-07-04T19:40:02Z,👷 Update latest-changes
+2368,tiangolo,2026-07-03T19:08:44Z,⬆️ Update issue-manager to 0.8.1
+2367,tiangolo,2026-07-03T14:41:54Z,⬆️ Update latest-changes to 0.6.1
+2364,YuriiMotov,2026-07-04T20:52:05Z,"🔧 Set Dependabot schedule interval to ""monthly"""
+2363,YuriiMotov,2026-07-13T09:17:39Z,👷 Add GH workflow to bump pre-commit hook versions
+2360,tiangolo,2026-06-26T15:57:04Z,🔧 Use FastAPI entrypoint
+2359,Bmowville,2026-07-04T12:13:15Z,📝 Improve README screenshot alt text
+2357,tiangolo,2026-06-26T13:34:50Z,⬆️ Upgrade FastAPI version
+2356,tiangolo,2026-06-26T13:30:32Z,♻️ Refactor models to improve types
+2354,tiangolo,2026-06-26T13:19:13Z,♻️ Add library-skills for FastAPI and SQLModel
+2353,tiangolo,2026-06-25T16:26:01Z,➕ Move prek to top level dependencies
+2352,tiangolo,2026-06-25T16:19:18Z,⬆️ Upgrade Python to 3.14
+2350,tiangolo,2026-06-25T16:04:07Z,🔧 Sort keys in pyproject.toml
+2349,tiangolo,2026-06-24T22:35:47Z,👷 Simplify pull request workflow triggers
+2348,tiangolo,2026-06-24T12:24:11Z,👷 Update issue-manager to 0.7.1
+2347,tiangolo,2026-06-23T23:15:19Z,⬆️ Update issue-manager to 0.7.0
+2345,tiangolo,2026-06-21T20:50:47Z,🔒️ Update zizmor workflow security checks
+2317,YuriiMotov,2026-06-19T20:43:47Z,👷 Add pre-commit hook to catch typos
+2305,serhiiur,2026-05-29T09:39:58Z,✏️ Fix typo in the comment for DOMAIN in the .env file
+2300,tiangolo,2026-05-22T17:15:20Z,🔥 Remove config files now in central GitHub repo
+2297,tiangolo,2026-05-20T16:42:02Z,📝 Update security policy
+2293,YuriiMotov,2026-05-25T20:06:02Z,👷 Configure Dependabot to group updates and update weekly
+2292,svlandeg,2026-05-18T11:17:04Z,🔒️ Only allow team members to modify dependencies
+2260,YuriiMotov,2026-05-17T10:36:03Z,🔒️ Add zizmor and fix audit findings
+2246,YuriiMotov,2026-04-16T12:34:14Z,🔒 Pin GitHub actions by commit SHA
+2227,svlandeg,2026-04-03T11:45:40Z,👷 Add `ty` to precommit
+2206,tiangolo,2026-02-26T20:21:27Z,🔧 Add FastAPI VS Code extension to recommended extensions
+2205,YuriiMotov,2026-04-03T12:05:04Z,🔨 Add pre-commit hook to ensure latest release header has date
+2184,patrick91,2026-08-11T17:28:35Z,♻️ Migrate to `DATABASE_URL` instead of separate variables
+2181,patrick91,2026-02-12T11:42:15Z,⬆️ Upgrade Sentry and FastAPI
+2179,alejsdev,2026-02-09T19:59:05Z,♻️ Update meta titles
+2178,alejsdev,2026-02-09T15:28:14Z,⬆️ Bump biome schema version from 2.3.12 to 2.3.14
+2169,YuriiMotov,2026-02-03T18:28:50Z,👷 Run mypy by pre-commit
+2159,alejsdev,2026-01-29T11:11:50Z,📝 Add `CONTRIBUTING.md`
+2154,alejsdev,2026-01-26T13:52:54Z,⬆️ Bump biome schema version to 2.3.12 in biome.json
+2146,alejsdev,2026-01-23T16:27:17Z,"✅ Add items and admin tests, and refactor existing ones"
+2145,alejsdev,2026-01-23T16:12:06Z,🐛 Add user authentication check in admin route to restrict access for non-superu
+2144,alejsdev,2026-01-23T15:18:22Z,✨ Add created_at field to User and Item models and update endpoints
+2143,tiangolo,2026-01-23T11:54:15Z,"🔥 Remove debugpy from recommended extensions, it's included by the Python extens"
+2112,tiangolo,2026-01-22T19:29:54Z,🎨 Format Python scripts tests
+2111,tiangolo,2026-01-22T19:10:01Z,"🔨 Generate frontend SDK on pre-commit, remove custom workflow"
+2110,tiangolo,2026-01-22T18:38:26Z,🔨 Update generate-client.sh and docs
+2109,tiangolo,2026-01-22T18:20:45Z,📝 Update deployment docs
+2108,tiangolo,2026-01-22T18:20:32Z,🔧 Update the frontend build context for prod with the new top level setup
+2107,tiangolo,2026-01-22T16:30:07Z,🔥 Remove old unused scripts
+2106,tiangolo,2026-01-22T16:22:26Z,"🚚 Rename Docker Compose files to new names, `compose.yml`"
+2105,tiangolo,2026-01-22T15:50:00Z,"🔒️ Ensure authentication takes constant time, to avoid enumeration attacks"
+2104,tiangolo,2026-01-22T15:24:20Z,"✨ Use pwdlib with Argon2 by default, adding logic (and tests) to autoupdate old "
+2103,tiangolo,2026-01-22T14:43:40Z,👷 Add `maybe-ai` for issue manager
+2102,alejsdev,2026-01-21T11:15:34Z,⬆️ Bump uv to 0.9.26 in Dockerfile
+2100,alejsdev,2026-01-21T09:58:00Z,🔧 Update dependabot configuration for package ecosystems
+2099,alejsdev,2026-01-21T09:45:31Z,🔧 Update Biome schema version to 2.3.11
+2098,alejsdev,2026-01-20T21:42:07Z,🔧 Add tests scripts in `package.json`
+2097,alejsdev,2026-01-20T21:35:30Z,🔧 Migrate from npm to Bun
+2096,alejsdev,2026-01-20T20:30:57Z,👷 Update pre-commit workflow
+2095,alejsdev,2026-01-20T20:28:09Z,🔧 Set up node monorepo
+2092,alejsdev,2026-01-20T12:57:15Z,🔧 Update biome.json schema version
+2091,alejsdev,2026-01-20T12:07:38Z,"Revert ""🔧 Update pre-commit-config.yaml ruff format to use --check"""
+2090,alejsdev,2026-01-20T18:19:07Z,🧑‍💻 Implement uv workspaces
+2077,ryansydnor,2026-01-20T10:03:12Z,🔧 Update pre-commit-config.yaml ruff format to use --check
+2056,YuriiMotov,2025-12-26T16:16:14Z,👷 Add pre-commit workflow
+2055,GniLudio,2026-01-20T20:48:05Z,🎨 Apply pre-commit fixes
+2054,YuriiMotov,2025-12-19T18:31:02Z,"👷 Configure coverage, error on main tests, don't wait for Smokeshow"
+2053,YuriiMotov,2025-12-19T18:17:17Z,"👷 Run Smokeshow always, even on test failures"
+2039,alejsdev,2025-12-08T18:27:08Z,✨ Add meta title support to all pages
+2038,alejsdev,2025-12-08T17:58:09Z,📝 Add Mailcatcher setup instructions for local email testing
+2037,alejsdev,2025-12-08T13:07:59Z,📝 Update `README` to include link for Vite
+2036,alejsdev,2025-12-08T12:31:25Z,📝 Update docs
+2035,alejsdev,2025-12-08T12:12:31Z,🔥 Remove unused dependencies
+2029,alejsdev,2025-12-07T16:09:23Z,🔧 Add Tailwind CSS directives support in biome config
+2028,AymanAlSuleihi,2025-12-08T12:43:42Z,📝 Fix outdated workflow badge
+2017,alejsdev,2025-12-01T12:34:38Z,⬆️ Update schema version in `biome.json`
+2010,alejsdev,2025-12-07T12:21:14Z,🛂 Migrate frontend to Shadcn
+2006,svlandeg,2025-11-24T15:46:26Z,👷 Upgrade `latest-changes` GitHub Action and pin `actions/checkout@v5`
+1992,alejsdev,2025-11-24T10:33:00Z,🔧 Add labels to Dependabot updates
+1972,tiangolo,2025-11-09T17:27:12Z,🔧 Fix issue-manager config for reminder
+1940,martin0258,2025-12-01T12:42:07Z,🐛 Fix `EMAILS_FROM_NAME` type to be `str` instead of `EmailStr`
+1939,YuriiMotov,2025-10-25T07:51:11Z,🔧 Configure reminder for `waiting` label in `issue-manager`
+1880,alejsdev,2025-09-12T13:12:02Z,🔧 Update dependabot intervals for uv and npm dependencies to weekly
+1867,alejsdev,2025-09-09T12:41:28Z,🔧 Update coverage configuration and simplify test script
+1865,alejsdev,2025-09-09T12:01:31Z,🔧 Add T201 rule to ruff linting configuration to disallow print statements
+1862,YuriiMotov,2025-09-20T16:29:11Z,🚚 Move backend tests outside the `app` directory
+1861,alejsdev,2025-09-09T12:45:10Z,⬆️ Upgrade Biome to the latest version
+1860,alejsdev,2025-09-08T11:33:16Z,✨ Add ImportMetaEnv and ImportMeta interfaces for Vite environment variables
+1859,alejsdev,2025-09-08T10:51:26Z,🔧 Update `tsconfig.json` and fix errors
+1853,alejsdev,2025-09-08T10:12:19Z,⬆️ Update TansTack Router dependencies
+1852,alejsdev,2025-09-07T22:47:44Z,⬆️ Bump @tanstack/react-query from 5.28.14 to 5.87.1
+1845,alejsdev,2025-09-07T21:49:07Z,⬆️ Update @hey-api/openapi-ts dependency version and update dependabot config
+1844,alejsdev,2025-09-07T20:38:32Z,♻️ Remove disabled attribute from Save button in ChangePassword component
+1843,alejsdev,2025-09-07T20:45:22Z,⬆️ Upgrade React and related dependencies
+1838,svlandeg,2025-09-05T08:35:59Z,👷 Detect and label merge conflicts on PRs automatically
+1793,alejsdev,2025-09-07T20:59:36Z,⬆️ Update Playwright
+1791,alexrockhill,2025-08-30T12:59:54Z,🔧 Add frontend linter pre-commit hook
+1781,vicaya,2026-01-22T12:50:23Z,✅ Fix incorrect mocking in unit tests (issue #1780)
+1679,cassmtnr,2025-06-24T12:12:41Z,✏️ Fix small typo in `deployment.md`
+1672,rolkotaki,2025-09-20T17:06:44Z,🐛 Fix `parse_cors` function to be consistent for both empty string and empty lis
+1543,jpizquierdo,2026-01-22T12:46:35Z,🐛Update `items.py` to return status code `403` in case of insufficient permissio
+1479,nauanbek,2026-01-22T12:43:30Z,✅ Use proper `is_active` field in `test_user.py`
+1447,michaelAlvarino,2025-10-23T20:57:57Z,♻️ Update password max length
+1440,youneshenniwrites,2026-01-22T12:42:05Z,♻️ Simplify reset password logic by removing duplicate code
+1396,saltie2193,2026-01-22T12:37:57Z,🐛 Handle non-existing user IDs in `read_user_by_id`
+1386,tobiase,2026-01-22T20:09:54Z,🔧 Add recommended VS Code extensions
