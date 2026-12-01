@@ -1,0 +1,13 @@
+name: Техническая задача / митигация риска
+description: Работа без прямой пользовательской ценности (CI, инфраструктура, риск)
+title: "QLM-TN: "
+labels: ["type:task"]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: Что сделать и зачем }
+    validations: { required: true }
+  - type: textarea
+    id: done
+    attributes: { label: Критерий готовности }
+    validations: { required: true }

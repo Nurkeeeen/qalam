@@ -1,0 +1,26 @@
+name: История пользователя
+description: Пользовательская история с критериями приёмки
+title: "QLM-N: "
+labels: ["type:story"]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: История
+      value: "Как <роль>, я хочу <действие>, чтобы <ценность>."
+    validations: { required: true }
+  - type: textarea
+    id: ac
+    attributes:
+      label: Критерии приёмки (Given-When-Then)
+      value: |
+        - Given ... When ... Then ...
+    validations: { required: true }
+  - type: input
+    id: sp
+    attributes: { label: Story Points (1,2,3,5,8) }
+  - type: dropdown
+    id: epic
+    attributes:
+      label: Эпик
+      options: [E1 Аккаунты, E2 Профиль, E3 Каталог, E4 Биржа, E5 Сделка, E6 Демо-оплата, E7 Отзывы, E8 Локализация, E9 ИИ, E10 Платформа]
