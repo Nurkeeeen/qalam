@@ -1,0 +1,41 @@
+# ЛЗ 13: еженедельный черновик статус-отчёта (GitHub Actions cron + локальная модель Ollama в раннере).
+# Отчёт НЕ отправляется автоматически — кладётся в артефакт для проверки PM.
+name: PM weekly report
+
+on:
+  schedule:
+    - cron: "0 1 * * 1"   # понедельник 01:00 UTC = 06:00 Астана
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Ollama + модель
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > ollama.log 2>&1 &
+          sleep 5
+          ollama pull qwen2.5:3b
+      - name: Черновик отчёта
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          SINCE=$(date -u -d '7 days ago' +%F)
+          python scripts/pm_assistant.py --since "$SINCE" --source github --out "reports/status-$(date -u +%F).md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pm-status-report
+          path: reports/
