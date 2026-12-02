@@ -1,0 +1,140 @@
+# CI/CD Qalam (ЛЗ 10): lint → тесты → сборка → сканеры безопасности → артефакт.
+# Публичный репозиторий → минуты GitHub Actions бесплатны.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend — lint и тесты
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Ruff (линтер)
+        run: ruff check .
+      - name: Pytest
+        run: pytest -q --junitxml=pytest-report.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pytest-report
+          path: app/backend/pytest-report.xml
+
+  frontend:
+    name: Frontend — типы и сборка
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: TypeScript
+        run: npx tsc -b --noEmit
+      - name: Сборка
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: app/frontend/dist
+
+  security:
+    name: Безопасность — Trivy, OSV-Scanner, gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Trivy (зависимости, секреты, конфигурации)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: OSV-Scanner
+        run: |
+          curl -sSL -o osv-scanner https://github.com/google/osv-scanner/releases/download/v1.9.2/osv-scanner_linux_amd64
+          chmod +x osv-scanner
+          ./osv-scanner --lockfile=app/frontend/package-lock.json --lockfile=requirements.txt:app/backend/requirements.txt || echo "::warning::OSV-Scanner нашёл уязвимости — см. лог"
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  e2e:
+    name: E2E — Playwright
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Запуск backend с демо-данными
+        working-directory: app/backend
+        env:
+          QALAM_SECRET: ci-only-secret
+        run: |
+          pip install -r requirements.txt
+          python -m qalam.seed
+          nohup uvicorn qalam.main:app --port 8000 > ../../backend.log 2>&1 &
+      - name: Playwright
+        working-directory: app/frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: app/frontend/playwright-report
+
+  docker:
+    name: Docker-образы (артефакт релиза)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend, security]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Сборка образов
+        run: |
+          docker build -t qalam-backend:${{ github.sha }} app/backend
+          docker build -t qalam-frontend:${{ github.sha }} app/frontend
+          docker save qalam-backend:${{ github.sha }} qalam-frontend:${{ github.sha }} | gzip > qalam-images.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qalam-images-${{ github.sha }}
+          path: qalam-images.tar.gz
+          retention-days: 14

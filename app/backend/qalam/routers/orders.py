@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from ..db import get_db
 from ..models import (
@@ -49,8 +49,11 @@ TRANSITIONS = {
 }
 
 
-def to_out(o: Order, db: Session) -> OrderOut:
-    cnt = db.scalar(select(func.count()).select_from(OrderResponse).where(OrderResponse.order_id == o.id))
+def to_out(o: Order, db: Session, counts: dict[int, int] | None = None) -> OrderOut:
+    if counts is not None:
+        cnt = counts.get(o.id, 0)
+    else:
+        cnt = db.scalar(select(func.count()).select_from(OrderResponse).where(OrderResponse.order_id == o.id))
     return OrderOut(
         id=o.id,
         title=o.title,
@@ -99,10 +102,21 @@ def list_orders(
         stmt = stmt.where(Order.category == category)
     if budget_min is not None:
         stmt = stmt.where(Order.budget_kzt >= budget_min)
-    orders = db.scalars(stmt).all()
+    orders = db.scalars(stmt.options(selectinload(Order.customer), selectinload(Order.designer))).all()
     if q:
         orders = [o for o in orders if q.lower() in (o.title + " " + o.description).lower()]
-    return [to_out(o, db) for o in orders]
+    return to_out_many(orders, db)
+
+
+def to_out_many(orders: list[Order], db: Session) -> list[OrderOut]:
+    """Без N+1: число откликов для всех заказов — одним GROUP BY (найдено нагрузочным тестом, ЛЗ 11)."""
+    ids = [o.id for o in orders]
+    counts = dict(
+        db.execute(
+            select(OrderResponse.order_id, func.count()).where(OrderResponse.order_id.in_(ids)).group_by(OrderResponse.order_id)
+        ).all()
+    ) if ids else {}
+    return [to_out(o, db, counts) for o in orders]
 
 
 @router.get("/mine", response_model=list[OrderOut])
@@ -114,7 +128,8 @@ def my_orders(db: Session = Depends(get_db), user: User = Depends(current_user))
         stmt = select(Order).where((Order.designer_id == user.id) | (Order.id.in_(responded)))
     else:
         stmt = select(Order)
-    return [to_out(o, db) for o in db.scalars(stmt.order_by(Order.created_at.desc())).all()]
+    stmt = stmt.options(selectinload(Order.customer), selectinload(Order.designer)).order_by(Order.created_at.desc())
+    return to_out_many(list(db.scalars(stmt).all()), db)
 
 
 @router.post("", response_model=OrderOut, status_code=201)

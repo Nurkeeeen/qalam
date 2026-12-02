@@ -1,0 +1,50 @@
+import { expect, test } from "@playwright/test";
+
+// UAT-01: каталог и фильтры
+test("каталог: фильтр по категории «Логотип»", async ({ page }) => {
+  await page.goto("/designers");
+  await page.getByLabel("Категория").selectOption("logo");
+  const grid = page.getByTestId("designer-grid");
+  await expect(grid.locator("a")).toHaveCount(2);
+  await expect(grid).toContainText("Айгерим");
+});
+
+// UAT-07: переключение языка и сохранение выбора
+test("интерфейс переключается на казахский и запоминает выбор", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "kk" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Бизнесіңізге арналған Қазақстан дизайнерлері");
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Дизайнерлер" }).first()).toBeVisible();
+});
+
+// UAT-04/05: выбор исполнителя и демо-оплата; реквизиты карты не уходят на сервер
+test("заказчик выбирает исполнителя и проходит демо-оплату картой", async ({ page }) => {
+  const bodies: string[] = [];
+  page.on("request", (r) => { if (r.method() === "POST") bodies.push(r.postData() ?? ""); });
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("customer2@qalam.demo");
+  await page.getByLabel("Пароль").fill("demo12345");
+  await page.getByRole("button", { name: "Войти" }).click();
+  await expect(page).toHaveURL(/me\/orders/);
+
+  await page.getByText("Сторис для запуска коллекции").click();
+  await page.getByRole("button", { name: "Выбрать исполнителем" }).first().click();
+  await expect(page.getByText("Ожидает оплаты").first()).toBeVisible();
+
+  await page.getByRole("button", { name: /Оплатить \(демо\)/ }).click();
+  await expect(page.getByTestId("demo-banner")).toContainText("Демо-режим");
+  await page.getByRole("button", { name: /Банковская карта/ }).click();
+  await page.getByRole("button", { name: "→" }).click();
+  await page.getByLabel("Номер карты").fill("4242424242424242");
+  await page.getByLabel("ММ/ГГ").fill("1229");
+  await page.getByLabel("CVC").fill("123");
+  await page.getByRole("button", { name: /^Оплатить/ }).last().click();
+  await expect(page.getByText("Оплата прошла")).toBeVisible({ timeout: 6_000 });
+  await page.getByRole("button", { name: "Закрыть" }).click();
+  await expect(page.getByText("Оплачен, в работе").first()).toBeVisible();
+
+  expect(bodies.some((b) => b.includes("4242"))).toBe(false);
+  expect(bodies).toContain(JSON.stringify({ method: "card" }));
+});
