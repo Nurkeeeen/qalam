@@ -1,0 +1,9 @@
+﻿,значение
+источник,локальная история git
+период,01.12.2026 – 02.12.2026
+коммитов,8
+развёртываний (теги v*),0
+"Deployment frequency, в неделю",0.0
+"Lead time for changes, медиана, ч",нет развёртываний
+"Change failure rate, %",нет развёртываний
+Time to restore,нужны issues с меткой incident (режим github)

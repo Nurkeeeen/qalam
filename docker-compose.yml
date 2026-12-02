@@ -1,5 +1,5 @@
 # Запуск: docker compose up --build   → http://localhost:8080
-# Мониторинг (ЛЗ 11): docker compose --profile monitoring up -d  → Uptime Kuma на http://localhost:3001
+# Мониторинг (ЛЗ 11): docker compose --profile monitoring up -d  → Uptime Kuma на http://localhost:3002
 services:
   backend:
     build: ./app/backend
@@ -24,7 +24,7 @@ services:
     image: louislam/uptime-kuma:1.23.16
     profiles: ["monitoring"]
     ports:
-      - "3001:3001"
+      - "3002:3001"
     volumes:
       - kuma-data:/app/data
     restart: unless-stopped
