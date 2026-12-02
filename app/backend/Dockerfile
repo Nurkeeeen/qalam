@@ -2,7 +2,9 @@ FROM python:3.12-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Обновляем системные пакеты (исправления Trivy, ЛЗ 7) и ставим зависимости
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+ && pip install --no-cache-dir -r requirements.txt
 COPY qalam ./qalam
 RUN useradd -m qalam && mkdir -p /data && chown qalam /data
 USER qalam

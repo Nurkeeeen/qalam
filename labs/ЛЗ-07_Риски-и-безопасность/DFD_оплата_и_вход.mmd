@@ -1,0 +1,21 @@
+%%{init: {'theme':'base','themeVariables':{'fontSize':'14px'}}}%%
+flowchart LR
+  U(["Заказчик<br/>(внешняя сущность)"])
+  subgraph TB1["Граница доверия: браузер пользователя"]
+    SPA["SPA React<br/>модуль DemoPayment<br/>(реквизиты только в state)"]
+    LS[("localStorage<br/>JWT-токен")]
+  end
+  subgraph TB2["Граница доверия: сервер (Docker)"]
+    NG["nginx<br/>(TLS — на проде)"]
+    API["FastAPI<br/>/auth/login<br/>/orders/{id}/demo-payment"]
+    DB[("SQLite<br/>users, orders,<br/>demo_payments")]
+    LOG[["Журнал запросов<br/>(метод, путь, код)"]]
+  end
+  U -- "1 email + пароль" --> SPA
+  SPA -- "2 POST /auth/login (HTTPS)" --> NG --> API
+  API -- "3 bcrypt-хэш, проверка" --> DB
+  API -- "4 JWT (HS256, 12 ч)" --> SPA --> LS
+  U -- "5 способ оплаты + реквизиты карты" --> SPA
+  SPA -- "6 POST demo-payment {method} + JWT<br/>(реквизиты НЕ передаются)" --> NG
+  API -- "7 запись: method, сумма; статус → in_progress" --> DB
+  API -- "8 строка журнала без тела и токена" --> LOG

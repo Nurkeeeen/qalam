@@ -144,3 +144,12 @@ def test_ai_baseline_and_match(client):
     oid = client.post("/api/orders", json=ORDER, headers=hc).json()["id"]
     top = client.get(f"/api/ai/match/{oid}").json()
     assert top[0]["designer_id"] == d["id"] and "категория совпадает" in top[0]["reason"]
+
+
+def test_login_rate_limit(client):
+    """RISK-1: после 5 неудачных попыток вход блокируется на 15 минут (429)."""
+    register(client, "customer", "brute@test.kz")
+    for _ in range(5):
+        assert client.post("/api/auth/login", json={"email": "brute@test.kz", "password": "wrong-pass"}).status_code == 401
+    r = client.post("/api/auth/login", json={"email": "brute@test.kz", "password": "password123"})
+    assert r.status_code == 429
