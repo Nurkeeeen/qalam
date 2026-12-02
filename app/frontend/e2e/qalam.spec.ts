@@ -18,18 +18,32 @@ test("интерфейс переключается на казахский и �
   await expect(page.getByRole("link", { name: "Дизайнерлер" }).first()).toBeVisible();
 });
 
-// UAT-04/05: выбор исполнителя и демо-оплата; реквизиты карты не уходят на сервер
-test("заказчик выбирает исполнителя и проходит демо-оплату картой", async ({ page }) => {
+// UAT-04/05: выбор исполнителя и демо-оплата; реквизиты карты не уходят на сервер.
+// Тест самодостаточен: сам создаёт заказчика, заказ и отклик через API (не зависит от состояния демо-БД).
+test("заказчик выбирает исполнителя и проходит демо-оплату картой", async ({ page, request }) => {
+  const uid = Date.now();
+  const email = `e2e-${uid}@test.kz`;
+  const reg = await request.post("/api/auth/register", { data: { email, password: "password123", name: "E2E Кофейня", role: "customer" } });
+  const ctoken = (await reg.json()).access_token;
+  const order = await (await request.post("/api/orders", {
+    headers: { Authorization: `Bearer ${ctoken}` },
+    data: { title: `E2E заказ ${uid}`, description: "Сторис для e2e-проверки оплаты", category: "social", budget_kzt: 30000, deadline: "2030-01-01" },
+  })).json();
+  const dreg = await request.post("/api/auth/register", { data: { email: `e2e-d-${uid}@test.kz`, password: "password123", name: "E2E Дизайнер", role: "designer" } });
+  await request.post(`/api/orders/${order.id}/responses`, {
+    headers: { Authorization: `Bearer ${(await dreg.json()).access_token}` }, data: { message: "Готов сделать", price_kzt: 28000 },
+  });
+
   const bodies: string[] = [];
   page.on("request", (r) => { if (r.method() === "POST") bodies.push(r.postData() ?? ""); });
 
   await page.goto("/login");
-  await page.getByLabel("Email").fill("customer2@qalam.demo");
-  await page.getByLabel("Пароль").fill("demo12345");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Пароль").fill("password123");
   await page.getByRole("button", { name: "Войти" }).click();
   await expect(page).toHaveURL(/me\/orders/);
 
-  await page.getByText("Сторис для запуска коллекции").click();
+  await page.goto(`/orders/${order.id}`);
   await page.getByRole("button", { name: "Выбрать исполнителем" }).first().click();
   await expect(page.getByText("Ожидает оплаты").first()).toBeVisible();
 
