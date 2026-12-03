@@ -56,11 +56,31 @@ if backlog is not None:
 left, right = st.columns(2)
 with left:
     st.subheader("Метрики потока")
+    board_path = lab(9) / "Доска_спринтов.csv"
+    board = read(board_path)
+    if board is not None:
+        # Пересчёт метрик из доски: работает и с выгрузкой GitHub Projects (те же колонки), и с CSV, который ведёт команда
+        import sys
+
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from flow_metrics import main as flow_main
+
+        done = board.dropna(subset=["Started", "Finished"]) if {"Started", "Finished"} <= set(board.columns) else board.iloc[0:0]
+        if len(done):
+            flow_main(board_path, lab(9))
     flow = read(lab(9) / "Метрики_по_спринтам.csv")
     if flow is None:
-        st.info("Нет выгрузки спринтов (ЛЗ 9). Запустите: python scripts/flow_metrics.py <export.csv> labs/ЛЗ-09_Два-спринта")
+        total = 0 if board is None else len(board)
+        st.info(
+            f"Данных пока нет: на доске {total} задач, ни одна не завершена с датами. "
+            "Ставьте даты Started (взяли в работу) и Finished (готово) в labs/ЛЗ-09_Два-спринта/Доска_спринтов.csv "
+            "или выгрузите CSV из GitHub Projects — метрики посчитаются автоматически."
+        )
     else:
         st.dataframe(flow, use_container_width=True)
+        cfd = lab(9) / "CFD.png"
+        if cfd.exists():
+            st.image(str(cfd))
 with right:
     st.subheader("DORA (по git)")
     if dora is not None:
