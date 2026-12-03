@@ -86,7 +86,9 @@ def backlog_facts() -> dict:
 
 def ask_llm(facts: dict) -> tuple[str, float]:
     body = json.dumps({"model": MODEL, "prompt": PROMPT + json.dumps(facts, ensure_ascii=False, indent=1),
-                       "stream": False, "options": {"temperature": 0.2}}).encode()
+                       # num_ctx: по умолчанию Ollama берёт окно 2048 токенов и молча обрезает НАЧАЛО промпта
+                       # (вместе с инструкциями). Найдено 03.12.2026: факты за неделю дают > 2048 токенов.
+                       "stream": False, "options": {"temperature": 0.2, "num_ctx": 8192}}).encode()
     req = urllib.request.Request(f"{OLLAMA_URL}/api/generate", data=body, headers={"Content-Type": "application/json"})  # noqa: S310
     t0 = time.perf_counter()
     with urllib.request.urlopen(req, timeout=600) as r:  # noqa: S310 — локальная Ollama из конфигурации
