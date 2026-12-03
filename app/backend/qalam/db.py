@@ -27,7 +27,29 @@ def get_db() -> Iterator[Session]:
         db.close()
 
 
+# Простые миграции «добавить колонку» для существующих БД (SQLite в Docker-volume). Alembic для MVP избыточен.
+MIGRATIONS = [
+    ("users", "consent_at", "DATETIME"),           # RISK-3: время согласия на обработку ПДн
+    ("users", "consent_version", "VARCHAR(20)"),   # версия политики, с которой согласился пользователь
+    ("users", "deleted_at", "DATETIME"),           # RISK-6: удаление аккаунта (обезличивание)
+]
+
+
 def init_db() -> None:
+    from sqlalchemy import inspect, text
+
     from . import models  # noqa: F401  (регистрирует таблицы)
 
     Base.metadata.create_all(engine)
+    insp = inspect(engine)
+    from sqlalchemy.exc import OperationalError
+
+    for table, column, ddl in MIGRATIONS:
+        if column in {c["name"] for c in insp.get_columns(table)}:
+            continue
+        try:
+            with engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))  # noqa: S608 — константы выше
+        except OperationalError as e:  # колонку уже добавил параллельный процесс — это нормально
+            if "duplicate column" not in str(e):
+                raise

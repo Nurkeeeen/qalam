@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from ..cache import cached
 from ..db import get_db
 from ..models import (
     Attachment,
@@ -97,6 +98,10 @@ def list_orders(
     """Публичная биржа: по умолчанию только открытые заказы."""
     if status != "open":
         raise HTTPException(400, "Публично доступны только открытые заказы")
+    return cached(f"orders|{category}|{budget_min}|{q}", lambda: _list_open(db, category, budget_min, q))
+
+
+def _list_open(db: Session, category: str | None, budget_min: int | None, q: str | None) -> list[OrderOut]:
     stmt = select(Order).where(Order.status == "open").order_by(Order.created_at.desc())
     if category:
         stmt = stmt.where(Order.category == category)

@@ -16,6 +16,12 @@ class RegisterIn(Strict):
     password: str = Field(min_length=8, max_length=128)
     name: str = Field(min_length=2, max_length=120)
     role: Literal["designer", "customer"]
+    # RISK-3: регистрация без явного согласия на обработку ПДн невозможна (закон РК № 94-V)
+    consent: Literal[True]
+
+
+class DeleteAccountIn(Strict):
+    password: str
 
 
 class LoginIn(Strict):

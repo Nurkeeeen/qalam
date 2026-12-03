@@ -23,13 +23,13 @@ test("интерфейс переключается на казахский и �
 test("заказчик выбирает исполнителя и проходит демо-оплату картой", async ({ page, request }) => {
   const uid = Date.now();
   const email = `e2e-${uid}@test.kz`;
-  const reg = await request.post("/api/auth/register", { data: { email, password: "password123", name: "E2E Кофейня", role: "customer" } });
+  const reg = await request.post("/api/auth/register", { data: { email, password: "password123", name: "E2E Кофейня", role: "customer", consent: true } });
   const ctoken = (await reg.json()).access_token;
   const order = await (await request.post("/api/orders", {
     headers: { Authorization: `Bearer ${ctoken}` },
     data: { title: `E2E заказ ${uid}`, description: "Сторис для e2e-проверки оплаты", category: "social", budget_kzt: 30000, deadline: "2030-01-01" },
   })).json();
-  const dreg = await request.post("/api/auth/register", { data: { email: `e2e-d-${uid}@test.kz`, password: "password123", name: "E2E Дизайнер", role: "designer" } });
+  const dreg = await request.post("/api/auth/register", { data: { email: `e2e-d-${uid}@test.kz`, password: "password123", name: "E2E Дизайнер", role: "designer", consent: true } });
   await request.post(`/api/orders/${order.id}/responses`, {
     headers: { Authorization: `Bearer ${(await dreg.json()).access_token}` }, data: { message: "Готов сделать", price_kzt: 28000 },
   });
@@ -61,4 +61,32 @@ test("заказчик выбирает исполнителя и проходи
 
   expect(bodies.some((b) => b.includes("4242"))).toBe(false);
   expect(bodies).toContain(JSON.stringify({ method: "card" }));
+});
+
+// RISK-3 и RISK-6: регистрация только с согласием на обработку ПДн; удаление аккаунта из интерфейса
+test("регистрация требует согласия, аккаунт удаляется из настроек", async ({ page }) => {
+  const email = `e2e-del-${Date.now()}@test.kz`;
+  await page.goto("/register");
+  await page.getByLabel("Имя или название компании").fill("E2E Удаление");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Пароль").fill("password123");
+  const submit = page.getByRole("button", { name: "Регистрация" }).last();
+  await expect(submit).toBeDisabled();
+  await page.getByRole("checkbox").check();
+  await submit.click();
+  await expect(page).toHaveURL(/orders\/new/);
+
+  await page.getByRole("link", { name: "Аккаунт" }).click();
+  await expect(page.getByText("Согласие на обработку ПДн")).toBeVisible();
+  await page.getByLabel("Введите пароль для подтверждения").fill("password123");
+  await page.getByRole("checkbox").check();
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Удалить аккаунт навсегда" }).click();
+  await expect(page).toHaveURL("/");
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Пароль").fill("password123");
+  await page.getByRole("button", { name: "Войти" }).click();
+  await expect(page.getByRole("alert")).toContainText("Неверный email или пароль");
 });

@@ -25,13 +25,15 @@ def test_register_login_me(client):
 
 
 def test_cannot_register_as_admin(client):
-    r = client.post("/api/auth/register", json={"email": "a@test.kz", "password": "password123", "name": "Adm", "role": "admin"})
+    payload = {"email": "a@test.kz", "password": "password123", "name": "Adm", "role": "admin", "consent": True}
+    r = client.post("/api/auth/register", json=payload)
     assert r.status_code == 422
 
 
 def test_duplicate_email(client):
     register(client, "customer", "dup@test.kz")
-    r = client.post("/api/auth/register", json={"email": "dup@test.kz", "password": "password123", "name": "Иван", "role": "designer"})
+    payload = {"email": "dup@test.kz", "password": "password123", "name": "Иван", "role": "designer", "consent": True}
+    r = client.post("/api/auth/register", json=payload)
     assert r.status_code == 409
 
 
@@ -153,3 +155,40 @@ def test_login_rate_limit(client):
         assert client.post("/api/auth/login", json={"email": "brute@test.kz", "password": "wrong-pass"}).status_code == 401
     r = client.post("/api/auth/login", json={"email": "brute@test.kz", "password": "password123"})
     assert r.status_code == 429
+
+
+def test_register_requires_consent(client):
+    """RISK-3: без согласия на обработку ПДн регистрация невозможна; согласие фиксируется с версией политики."""
+    base = {"email": "nc@test.kz", "password": "password123", "name": "Без согласия", "role": "customer"}
+    assert client.post("/api/auth/register", json=base).status_code == 422
+    assert client.post("/api/auth/register", json={**base, "consent": False}).status_code == 422
+    assert client.post("/api/auth/register", json={**base, "consent": True}).status_code == 201
+    from qalam.db import SessionLocal
+    from qalam.models import User
+
+    with SessionLocal() as db:
+        u = db.query(User).filter(User.email == "nc@test.kz").one()
+        assert u.consent_at is not None and u.consent_version
+
+
+def test_delete_account_anonymizes_personal_data(client):
+    """RISK-6: удаление аккаунта — ПДн удалены/обезличены, вход невозможен, данные сделки у второй стороны целы."""
+    hc, _ = register(client, "customer", "del-c@test.kz", "Заказчик")
+    hd, d = register(client, "designer", "del-d@test.kz", "Удаляемый Дизайнер")
+    client.put("/api/designers/me/profile", json={"bio": "Личное описание", "city": "Астана", "categories": ["logo"]}, headers=hd)
+    client.post("/api/designers/me/portfolio", json={"title": "Работа", "image_url": "placeholder:logo:1", "category": "logo"}, headers=hd)
+    oid = client.post("/api/orders", json=ORDER, headers=hc).json()["id"]
+    rid = client.post(f"/api/orders/{oid}/responses", json={"message": "Готов взяться", "price_kzt": 1000}, headers=hd).json()["id"]
+    client.post(f"/api/orders/{oid}/responses/{rid}/accept", headers=hc)
+    client.post(f"/api/orders/{oid}/messages", json={"text": "Мой телефон 8 777 000 00 00"}, headers=hd)
+
+    assert client.request("DELETE", "/api/auth/me", json={"password": "wrong-pass"}, headers=hd).status_code == 403
+    assert client.request("DELETE", "/api/auth/me", json={"password": "password123"}, headers=hd).status_code == 204
+
+    assert client.post("/api/auth/login", json={"email": "del-d@test.kz", "password": "password123"}).status_code == 401
+    assert client.get("/api/auth/me", headers=hd).status_code == 401
+    assert all(x["id"] != d["id"] for x in client.get("/api/designers").json())  # пропал из каталога
+    msgs = client.get(f"/api/orders/{oid}/messages", headers=hc).json()
+    assert msgs[0]["text"] == "[сообщение удалено пользователем]" and msgs[0]["author_name"] == "Удалённый пользователь"
+    order = client.get(f"/api/orders/{oid}").json()
+    assert order["designer_name"] == "Удалённый пользователь" and order["status"] == "awaiting_payment"

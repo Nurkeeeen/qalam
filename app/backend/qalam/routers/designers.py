@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from ..cache import cached
 from ..db import get_db
 from ..models import DesignerProfile, PortfolioItem, Review, Service, User
 from ..schemas import (
@@ -54,6 +55,11 @@ def list_designers(
     rating_min: float | None = Query(None, ge=0, le=5),
     sort: str = Query("rating", pattern="^(rating|price)$"),
 ):
+    key = f"designers|{q}|{category}|{price_max}|{rating_min}|{sort}"
+    return cached(key, lambda: _list_designers(db, q, category, price_max, rating_min, sort))
+
+
+def _list_designers(db, q, category, price_max, rating_min, sort) -> list[DesignerCard]:
     profiles = db.scalars(_load(db)).all()
     out = []
     for p in profiles:

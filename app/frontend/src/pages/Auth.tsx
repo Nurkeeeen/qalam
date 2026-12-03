@@ -37,11 +37,12 @@ export function Register() {
   const { register } = useAuth();
   const nav = useNavigate();
   const [f, setF] = useState({ email: "", password: "", name: "", role: "customer" as "customer" | "designer" });
+  const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      const u = await register(f);
+      const u = await register({ ...f, consent: true });
       nav(u.role === "designer" ? "/me/profile" : "/orders/new");
     } catch (err) { setError((err as Error).message); }
   };
@@ -64,7 +65,11 @@ export function Register() {
         <input id="email" className="input" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></div>
       <div><label className="label" htmlFor="pw">{t("auth.password")}</label>
         <input id="pw" className="input" type="password" required minLength={8} autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
-      <button className="btn-primary w-full">{t("nav.register")}</button>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+        <span>{t("auth.consent")} <Link to="/privacy" target="_blank" className="text-brand-600 underline">{t("auth.policyLink")}</Link></span>
+      </label>
+      <button className="btn-primary w-full" disabled={!consent}>{t("nav.register")}</button>
     </form>
   );
 }

@@ -5,7 +5,7 @@ interface AuthCtx {
   user: User | null;
   ready: boolean;
   login: (email: string, password: string) => Promise<User>;
-  register: (data: { email: string; password: string; name: string; role: "designer" | "customer" }) => Promise<User>;
+  register: (data: { email: string; password: string; name: string; role: "designer" | "customer"; consent: true }) => Promise<User>;
   logout: () => void;
 }
 

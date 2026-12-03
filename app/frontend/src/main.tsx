@@ -4,6 +4,7 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes } from "react-rou
 import "./index.css";
 import { AuthProvider, useAuth } from "./auth";
 import { I18nProvider, useI18n } from "./i18n";
+import Account from "./pages/Account";
 import Admin from "./pages/Admin";
 import Catalog from "./pages/Catalog";
 import DesignerPage from "./pages/DesignerPage";
@@ -13,6 +14,7 @@ import MyOrders from "./pages/MyOrders";
 import NewOrder from "./pages/NewOrder";
 import OrderPage from "./pages/OrderPage";
 import Orders from "./pages/Orders";
+import Privacy from "./pages/Privacy";
 import Profile from "./pages/Profile";
 import type { ReactNode } from "react";
 
@@ -34,6 +36,7 @@ function Header() {
           {user && <NavLink to="/me/orders" className={nav}>{t("nav.myOrders")}</NavLink>}
           {user?.role === "designer" && <NavLink to="/me/profile" className={nav}>{t("nav.profile")}</NavLink>}
           {user?.role === "admin" && <NavLink to="/admin" className={nav}>{t("nav.admin")}</NavLink>}
+          {user && <NavLink to="/me/account" className={nav}>{t("nav.account")}</NavLink>}
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <div className="flex overflow-hidden rounded-lg border border-slate-300 text-xs font-semibold" role="group" aria-label="Язык / Тіл">
@@ -82,13 +85,17 @@ function App() {
           <Route path="/orders/:id" element={<OrderPage />} />
           <Route path="/me/orders" element={<RequireAuth><MyOrders /></RequireAuth>} />
           <Route path="/me/profile" element={<RequireAuth role="designer"><Profile /></RequireAuth>} />
+          <Route path="/me/account" element={<RequireAuth><Account /></RequireAuth>} />
+          <Route path="/privacy" element={<Privacy />} />
           <Route path="/admin" element={<RequireAuth role="admin"><Admin /></RequireAuth>} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">{t("footer.note")}</footer>
+      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-500">
+        {t("footer.note")} · <Link to="/privacy" className="underline">{t("footer.privacy")}</Link>
+      </footer>
     </div>
   );
 }

@@ -11,4 +11,4 @@ USER qalam
 ENV QALAM_DB_URL=sqlite:////data/qalam.db QALAM_UPLOAD_DIR=/data/uploads
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=3s CMD python -c "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/health')"
-CMD ["sh", "-c", "[ -f /data/qalam.db ] || python -m qalam.seed; uvicorn qalam.main:app --host 0.0.0.0 --port 8000 --workers ${QALAM_WORKERS:-4}"]
+CMD ["sh", "-c", "[ -f /data/qalam.db ] || python -m qalam.seed; python -c \"from qalam.db import init_db; init_db()\" && uvicorn qalam.main:app --host 0.0.0.0 --port 8000 --workers ${QALAM_WORKERS:-4}"]

@@ -92,7 +92,7 @@ with right:
 # ---------- Качество ----------
 st.subheader("Качество и производительность")
 q1, q2, q3 = st.columns(3)
-q1.metric("API-тесты (pytest)", "13 / 13")
-q2.metric("E2E (Playwright)", "3 / 3")
-q3.metric("p95 каталога под нагрузкой", "0,70 с", "порог NFR-1: 0,5 с", delta_color="off")
+q1.metric("API-тесты (pytest)", "15 / 15")
+q2.metric("E2E (Playwright)", "4 / 4")
+q3.metric("p95 каталога под нагрузкой", "8 мс", "порог NFR-1: 500 мс — выполнено", delta_color="off")
 st.caption("Значения качества — из последних прогонов (ЛЗ 10–11); в CI обновляются при каждом PR.")
