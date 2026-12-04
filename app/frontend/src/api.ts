@@ -19,9 +19,26 @@ export interface Attachment { id: number; filename: string; size: number; upload
 export interface Match { designer_id: number; name: string; score: number; reason: string }
 
 const BASE = import.meta.env.VITE_API_URL ?? "";
+/** Демо-сборка без сервера (vite build --mode demo): запросы обрабатывает эмулятор API в браузере. */
+export const DEMO = import.meta.env.MODE === "demo";
+const doFetch: (url: string, init?: RequestInit) => Promise<Response> = DEMO
+  ? async (url, init) => (await import("./demo/mockApi")).mockFetch(url, init)
+  : (url, init) => fetch(url, init);
+
+// Токен в памяти — запасной путь, если localStorage недоступен (приватный режим, sandbox-iframe)
+let memToken: string | null | undefined;
 
 function token(): string | null {
+  if (memToken !== undefined) return memToken;
   try { return localStorage.getItem("qalam.token"); } catch { return null; }
+}
+
+export function setToken(tok: string | null) {
+  memToken = tok;
+  try {
+    if (tok) localStorage.setItem("qalam.token", tok);
+    else localStorage.removeItem("qalam.token");
+  } catch { /* хранилище недоступно — токен живёт до закрытия вкладки */ }
 }
 
 export class ApiError extends Error {
@@ -37,7 +54,7 @@ export async function api<T>(path: string, opts: RequestInit & { json?: unknown 
     headers["Content-Type"] = "application/json";
     body = JSON.stringify(opts.json);
   }
-  const res = await fetch(BASE + path, { ...opts, headers, body });
+  const res = await doFetch(BASE + path, { ...opts, headers, body });
   if (!res.ok) {
     let msg = res.statusText;
     try {
@@ -51,6 +68,7 @@ export async function api<T>(path: string, opts: RequestInit & { json?: unknown 
 }
 
 export async function downloadFile(orderId: number, f: Attachment) {
+  if (DEMO) return; // в демо-сборке содержимое файлов не хранится
   const res = await fetch(`${BASE}/api/orders/${orderId}/files/${f.id}`, { headers: { Authorization: `Bearer ${token()}` } });
   const blob = await res.blob();
   const a = document.createElement("a");

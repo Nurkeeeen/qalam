@@ -30,6 +30,12 @@ cd app/backend; ..\..\.venv\Scripts\python -m qalam.seed; ..\..\.venv\Scripts\py
 cd app/frontend; npm ci; npm run dev          # → http://localhost:5173
 ```
 
+**Демо без сервера (для телефона / показа):**
+```powershell
+cd app/frontend; npm run build:demo     # → dist-demo/index.html, один файл
+```
+API эмулируется в браузере (`src/demo/mockApi.ts`, логика как в FastAPI, данные как в `seed.py`), состояние хранится только в этом браузере. Есть быстрый вход заказчиком / дизайнером / модератором.
+
 **Тесты:**
 - `pytest` в `app/backend` — 15 API-тестов;
 - `npx playwright test` в `app/frontend` — 4 e2e;

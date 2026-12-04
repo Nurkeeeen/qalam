@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { api, type User } from "./api";
+import { api, setToken, type User } from "./api";
 
 interface AuthCtx {
   user: User | null;
@@ -11,12 +11,7 @@ interface AuthCtx {
 
 const Ctx = createContext<AuthCtx>(null as unknown as AuthCtx);
 
-function store(tok: string | null) {
-  try {
-    if (tok) localStorage.setItem("qalam.token", tok);
-    else localStorage.removeItem("qalam.token");
-  } catch { /* хранилище недоступно */ }
-}
+const store = setToken;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);

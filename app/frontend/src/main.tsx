@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Link, MemoryRouter, NavLink, Navigate, Route, Routes } from "react-router-dom";
 import "./index.css";
 import { AuthProvider, useAuth } from "./auth";
 import { I18nProvider, useI18n } from "./i18n";
@@ -17,6 +17,14 @@ import Orders from "./pages/Orders";
 import Privacy from "./pages/Privacy";
 import Profile from "./pages/Profile";
 import type { ReactNode } from "react";
+import { DEMO } from "./api";
+import DemoBar from "./demo/DemoBar";
+
+const LOGO = "data:image/svg+xml," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#1f8a7e"/><path d="M9 23 L21 7 L24 10 L12 26 L8 27 Z" fill="#f2b544"/></svg>',
+);
+// В демо-сборке (страница в iframe) адресная строка недоступна — маршруты держим в памяти
+const Router = DEMO ? MemoryRouter : BrowserRouter;
 
 function Header() {
   const { t, lang, setLang } = useI18n();
@@ -24,10 +32,10 @@ function Header() {
   const nav = ({ isActive }: { isActive: boolean }) =>
     `rounded-lg px-3 py-2 text-sm font-medium ${isActive ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:text-ink"}`;
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
+    <header className="z-40 sm:sticky sm:top-0 border-b border-slate-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 py-3">
         <Link to="/" className="mr-4 flex items-center gap-2 text-xl font-bold">
-          <img src="/favicon.svg" alt="" className="h-7 w-7" /> Qalam
+          <img src={LOGO} alt="" className="h-7 w-7" /> Qalam
         </Link>
         <nav className="flex flex-wrap gap-1">
           <NavLink to="/designers" className={nav}>{t("nav.designers")}</NavLink>
@@ -74,6 +82,7 @@ function App() {
   const { t } = useI18n();
   return (
     <div className="flex min-h-screen flex-col">
+      {DEMO && <DemoBar />}
       <Header />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
         <Routes>
@@ -102,12 +111,12 @@ function App() {
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <BrowserRouter>
+    <Router>
       <I18nProvider>
         <AuthProvider>
           <App />
         </AuthProvider>
       </I18nProvider>
-    </BrowserRouter>
+    </Router>
   </React.StrictMode>,
 );
