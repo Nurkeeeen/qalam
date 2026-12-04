@@ -71,7 +71,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Trivy (зависимости, секреты, конфигурации)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0  # тег без «v» (0.28.0) больше не существует — нашёл первый прогон CI
         with:
           scan-type: fs
           scan-ref: .
