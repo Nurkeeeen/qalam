@@ -46,7 +46,7 @@ export default function DesignerPage() {
       <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
         <div className="card overflow-hidden p-0">
           <div className="relative h-24 bg-gradient-to-br from-violet-600 via-fuchsia-500 to-orange-400"><FavButton kind="designer" id={d.id} className="absolute right-3 top-3" /></div>
-          <div className="-mt-10 space-y-3 px-5 pb-5">
+          <div className="relative -mt-10 space-y-3 px-5 pb-5">
             <Avatar name={d.name} size="lg" />
             <div>
               <h1 className="text-2xl font-extrabold">{d.name}</h1>

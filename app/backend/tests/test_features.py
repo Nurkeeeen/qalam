@@ -100,6 +100,9 @@ def test_portfolio_upload_image_only(client):
     hc, _ = register(client, "customer", "c@test.kz")
     assert client.post("/api/designers/me/portfolio/upload", data=form, files=files, headers=hc).status_code == 403
     assert len(client.get(f"/api/designers/{d['id']}").json()["portfolio"]) == 1
+    # Удаление работы удаляет и файл
+    assert client.delete(f"/api/designers/me/portfolio/{item['id']}", headers=hd).status_code == 204
+    assert client.get(item["image_url"]).status_code == 404
 
 
 def test_city_filter_and_cities(client):

@@ -204,8 +204,12 @@ def delete_portfolio(item_id: int, db: Session = Depends(get_db), user: User = D
     item = db.get(PortfolioItem, item_id)
     if item is None or item.designer_id != user.id:
         raise HTTPException(404, "Работа не найдена")
+    uploaded = item.image_url.removeprefix("/api/media/portfolio/")
     db.delete(item)
     db.commit()
+    # Загруженный файл удаляем вместе с работой, чтобы не копить «сирот» в хранилище
+    if uploaded != item.image_url and SAFE_NAME.match(uploaded):
+        (PORTFOLIO_DIR / uploaded).unlink(missing_ok=True)
 
 
 @router.post("/me/services", response_model=ServiceOut, status_code=201)
