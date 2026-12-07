@@ -20,8 +20,11 @@ from ..models import (
     Order,
     OrderResponse,
     Review,
+    Service,
+    ServicePackage,
     Typing,
     User,
+    now,
 )
 from ..notify import notify
 from ..schemas import (
@@ -29,6 +32,7 @@ from ..schemas import (
     CustomerReviewIn,
     DemoPaymentIn,
     DemoPaymentOut,
+    DirectOrderIn,
     MessageIn,
     MessageOut,
     OrderIn,
@@ -76,6 +80,9 @@ def to_out(o: Order, db: Session, counts: dict[int, int] | None = None) -> Order
         designer_name=o.designer.name if o.designer else None,
         responses_count=cnt or 0,
         created_at=o.created_at,
+        package_tier=o.package_tier,
+        revisions_allowed=o.revisions_allowed,
+        revisions_used=o.revisions_used or 0,
     )
 
 
@@ -156,6 +163,26 @@ def create_order(data: OrderIn, db: Session = Depends(get_db), user: User = Depe
     o = Order(customer_id=user.id, **data.model_dump())
     db.add(o)
     db.commit()
+    return to_out(o, db)
+
+
+@router.post("/direct", response_model=OrderOut, status_code=201)
+def order_package(data: DirectOrderIn, db: Session = Depends(get_db), user: User = Depends(require_role("customer"))):
+    """Заказ пакета напрямую у дизайнера: без биржи и откликов, сразу к (демо-)оплате."""
+    pkg = db.get(ServicePackage, data.package_id)
+    svc = db.get(Service, pkg.service_id) if pkg else None
+    designer = db.get(User, svc.designer_id) if svc else None
+    if pkg is None or svc is None or designer is None or designer.is_blocked:
+        raise HTTPException(404, "Пакет не найден")
+    o = Order(customer_id=user.id, designer_id=designer.id, title=svc.title, description=data.description,
+              category=svc.category, budget_kzt=pkg.price_kzt, price_agreed_kzt=pkg.price_kzt,
+              deadline=date.today() + timedelta(days=pkg.delivery_days), status="awaiting_payment",
+              package_tier=pkg.tier, revisions_allowed=pkg.revisions, revisions_used=0)
+    db.add(o)
+    db.flush()
+    notify(db, designer.id, "direct", o, user)
+    db.commit()
+    db.refresh(o)
     return to_out(o, db)
 
 
@@ -259,6 +286,12 @@ def change_status(order_id: int, data: StatusIn, db: Session = Depends(get_db), 
     owner_id = o.customer_id if who == "customer" else o.designer_id
     if user.id != owner_id:
         raise HTTPException(403, "Это действие недоступно вашей роли")
+    if (o.status, data.status) == ("review", "in_progress") and o.revisions_allowed is not None:
+        if o.revisions_used >= o.revisions_allowed:
+            raise HTTPException(409, f"Лимит правок по пакету исчерпан ({o.revisions_allowed}). Обсудите доплату в чате")
+        o.revisions_used += 1
+    if data.status == "completed":
+        o.completed_at = now()
     o.status = data.status
     other = o.designer_id if user.id == o.customer_id else o.customer_id
     notify(db, other, "status", o, user, status=data.status)

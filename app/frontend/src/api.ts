@@ -3,15 +3,23 @@ export interface User { id: number; email: string; name: string; role: Role; is_
 export interface DesignerCard {
   id: number; name: string; city: string; categories: string[]; rating_avg: number; rating_count: number;
   min_price_kzt: number | null; cover_url: string | null;
+  level: Level; completed_orders: number;
 }
+export type Level = "new" | "level1" | "level2" | "top";
+export type Tier = "basic" | "standard" | "premium";
+export interface Package { id: number; tier: Tier; price_kzt: number; delivery_days: number; revisions: number; includes: string }
 export interface Portfolio { id: number; title: string; image_url: string; category: string; description: string }
-export interface Service { id: number; title: string; category: string; price_kzt: number }
+export interface Service { id: number; title: string; category: string; price_kzt: number; packages: Package[] }
 export interface Review { id: number; rating: number; text: string; author_name: string; created_at: string }
-export interface DesignerDetail extends DesignerCard { bio: string; portfolio: Portfolio[]; services: Service[]; reviews: Review[] }
+export interface DesignerDetail extends DesignerCard {
+  bio: string; portfolio: Portfolio[]; services: Service[]; reviews: Review[];
+  member_since: string; rating_breakdown: Record<string, number>; on_time_pct: number | null; response_hours: number | null;
+}
 export interface Order {
   id: number; title: string; description: string; category: string; budget_kzt: number; deadline: string;
   status: string; paid: boolean; price_agreed_kzt: number | null; customer_id: number; customer_name: string;
   designer_id: number | null; designer_name: string | null; responses_count: number; created_at: string;
+  package_tier: Tier | null; revisions_allowed: number | null; revisions_used: number;
 }
 export interface OrderResponse { id: number; designer_id: number; designer_name: string; designer_rating: number; message: string; price_kzt: number; created_at: string }
 export interface Message { id: number; author_id: number; author_name: string; text: string; created_at: string }
@@ -20,7 +28,7 @@ export interface Match { designer_id: number; name: string; score: number; reaso
 export type FavKind = "designer" | "order";
 export interface Favorite { kind: FavKind; target_id: number }
 export interface Notification {
-  id: number; kind: "response" | "accepted" | "paid" | "status" | "message" | "review"; order_id: number | null;
+  id: number; kind: "response" | "accepted" | "paid" | "status" | "message" | "review" | "direct"; order_id: number | null;
   order_title: string; actor_name: string; status: string; read: boolean; created_at: string;
 }
 export interface CustomerProfile {

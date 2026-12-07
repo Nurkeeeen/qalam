@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type { DesignerCard as Card, FavKind } from "../api";
+import type { DesignerCard as Card, FavKind, Level } from "../api";
 import { useAuth } from "../auth";
 import { useFavorites } from "../favorites";
 import { fmtKzt, useI18n, type Key } from "../i18n";
@@ -66,6 +66,24 @@ export function FavButton({ kind, id, className = "" }: { kind: FavKind; id: num
   );
 }
 
+const LEVEL_STYLE: Record<Level, string> = {
+  new: "bg-slate-100 text-ink-soft",
+  level1: "bg-brand-50 text-brand-700",
+  level2: "bg-brand-500 text-white",
+  top: "bg-gradient-to-r from-violet-600 to-orange-500 text-white",
+};
+
+/** Уровень дизайнера: считается на сервере из завершённых заказов, рейтинга и сдачи в срок (qalam/stats.py). */
+export function LevelBadge({ level, className = "" }: { level: Level; className?: string }) {
+  const { t } = useI18n();
+  return (
+    <span title={t(`level.${level}Hint` as Key)}
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${LEVEL_STYLE[level]} ${className}`}>
+      {level === "top" && <IconStar className="h-3 w-3" />}{t(`level.${level}` as Key)}
+    </span>
+  );
+}
+
 const AVATAR_BG = ["bg-brand-500", "bg-amber-500", "bg-indigo-500", "bg-rose-500", "bg-sky-500", "bg-emerald-600", "bg-fuchsia-500"];
 
 export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
@@ -78,7 +96,7 @@ export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md"
   );
 }
 
-export function Stars({ value, count }: { value: number; count?: number }) {
+export function Stars({ value, count, bare }: { value: number; count?: number; bare?: boolean }) {
   const { lang } = useI18n();
   const full = Math.round(value);
   return (
@@ -86,7 +104,7 @@ export function Stars({ value, count }: { value: number; count?: number }) {
       <span className="flex">
         {[1, 2, 3, 4, 5].map((n) => <IconStar key={n} className={`h-4 w-4 ${n <= full ? "text-sun" : "text-slate-300"}`} />)}
       </span>
-      <span className="font-semibold text-ink">{value ? value.toFixed(1) : "—"}</span>
+      {!bare && <span className="font-semibold text-ink">{value ? value.toFixed(1) : "—"}</span>}
       {count !== undefined && <span className="text-ink-mute">· {reviewsLabel(count, lang)}</span>}
     </span>
   );
@@ -140,7 +158,7 @@ export function DesignerTile({ d }: { d: Card }) {
       <div className="relative z-10 -mt-6 flex flex-1 flex-col gap-2 px-4 pb-4">
         <Avatar name={d.name} />
         <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-base font-bold group-hover:text-brand-700">{d.name}</h3>
+          <h3 className="flex min-w-0 items-center gap-1.5 text-base font-bold group-hover:text-brand-700"><span className="truncate">{d.name}</span>{d.level !== "new" && <LevelBadge level={d.level} className="shrink-0" />}</h3>
           {d.city && <span className="inline-flex items-center gap-0.5 text-xs text-ink-mute"><IconPin className="h-3.5 w-3.5" />{d.city}</span>}
         </div>
         <div className="flex flex-wrap gap-1">{d.categories.map((c) => <CategoryChip key={c} cat={c} />)}</div>

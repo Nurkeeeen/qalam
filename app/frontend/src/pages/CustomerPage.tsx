@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, type CustomerProfile } from "../api";
-import { useI18n } from "../i18n";
+import { fmtDate, useI18n } from "../i18n";
 import { IconBriefcase, IconCheck, IconStar } from "../components/icons";
 import { Avatar, EmptyState, ErrorBox, Stars } from "../components/ui";
 import { OrderRow } from "./Orders";
@@ -16,7 +16,7 @@ export default function CustomerPage() {
 
   if (error) return <ErrorBox error={error} />;
   if (!c) return <div className="grid gap-6 lg:grid-cols-3"><div className="skeleton h-64" /><div className="skeleton h-64 lg:col-span-2" /></div>;
-  const since = new Date(c.member_since).toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-RU", { day: "numeric", month: "long", year: "numeric" });
+  const since = fmtDate(c.member_since, lang, true);
   const stats = [
     { label: t("customer.ordersTotal"), value: c.orders_total, Icon: IconBriefcase },
     { label: t("customer.ordersCompleted"), value: c.orders_completed, Icon: IconCheck },

@@ -90,3 +90,36 @@ test("регистрация требует согласия, аккаунт у�
   await page.getByRole("button", { name: "Войти" }).click();
   await expect(page.getByRole("alert")).toContainText("Неверный email или пароль");
 });
+
+// Итерация 5: пакет «Стандарт» заказывается напрямую — цена, срок и лимит правок берутся из пакета.
+// Самодостаточный: дизайнер с пакетами и заказчик создаются через API.
+test("заказчик заказывает пакет дизайнера без биржи", async ({ page, request }) => {
+  const uid = Date.now();
+  const dreg = await request.post("/api/auth/register", { data: { email: `e2e-p-${uid}@test.kz`, password: "password123", name: `E2E Пакеты ${uid}`, role: "designer", consent: true } });
+  const dauth = { Authorization: `Bearer ${(await dreg.json()).access_token}` };
+  const designerId = (await (await request.get("/api/auth/me", { headers: dauth })).json()).id;
+  const svc = await (await request.post("/api/designers/me/services", { headers: dauth, data: { title: "E2E логотип", category: "logo", price_kzt: 20000 } })).json();
+  await request.put(`/api/designers/me/services/${svc.id}/packages`, { headers: dauth, data: [
+    { tier: "basic", price_kzt: 20000, delivery_days: 3, revisions: 1, includes: "1 концепция" },
+    { tier: "standard", price_kzt: 35000, delivery_days: 5, revisions: 2, includes: "3 концепции\nSVG" },
+  ] });
+  const email = `e2e-pc-${uid}@test.kz`;
+  await request.post("/api/auth/register", { data: { email, password: "password123", name: "E2E Заказчик", role: "customer", consent: true } });
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Пароль").fill("password123");
+  await page.getByRole("button", { name: "Войти" }).click();
+  await expect(page).not.toHaveURL(/login/);
+
+  await page.goto(`/designers/${designerId}`);
+  const packages = page.getByTestId("packages");
+  await expect(packages.getByRole("tab", { name: "Стандарт" })).toHaveAttribute("aria-selected", "true");
+  await packages.getByRole("button", { name: /Заказать · 35/ }).click();
+  await page.getByLabel("Опишите задачу").fill("Логотип для e2e-кофейни, тёплые тона.");
+  await page.getByRole("button", { name: /Перейти к оплате/ }).click();
+
+  await expect(page).toHaveURL(/orders\/\d+/);
+  await expect(page.getByTestId("package-tier")).toHaveText("Пакет: Стандарт");
+  await expect(page.getByTestId("revisions")).toHaveText("0 из 2");
+});

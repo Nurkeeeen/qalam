@@ -4,6 +4,7 @@ import { api, type DesignerDetail } from "../api";
 import { useAuth } from "../auth";
 import { fmtKzt, useI18n, type Key } from "../i18n";
 import { IconArrowRight, IconClose, IconImage, IconPlus, IconUpload } from "../components/icons";
+import { PackageEditor } from "../components/packages";
 import { useToast } from "../components/toast";
 import { CATEGORIES, CategoryChip, ErrorBox, PageHeader, WorkImage } from "../components/ui";
 
@@ -17,6 +18,7 @@ export default function Profile() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [svc, setSvc] = useState({ title: "", category: "logo", price_kzt: 20000 });
+  const [editing, setEditing] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
@@ -112,10 +114,15 @@ export default function Profile() {
       <section className="card space-y-4">
         <h2 className="section-title">{t("designer.services")}</h2>
         <ul className="divide-y divide-slate-100">{d.services.map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-            <span className="flex items-center gap-2 font-medium">{s.title} <CategoryChip cat={s.category} /></span>
-            <span className="flex items-center gap-3"><b className="font-display text-lg">{fmtKzt(s.price_kzt)}</b>
-              <button className="btn-ghost btn-sm text-rose-600" onClick={run(() => api(`/api/designers/me/services/${s.id}`, { method: "DELETE" }))}>{t("common.delete")}</button></span>
+          <li key={s.id} className="space-y-3 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-2 font-medium">{s.title} <CategoryChip cat={s.category} />
+                {s.packages.length > 0 && <span className="text-xs text-ink-mute">{t("pkg.count")}: {s.packages.length}</span>}</span>
+              <span className="flex items-center gap-3"><b className="font-display text-lg">{fmtKzt(s.price_kzt)}</b>
+                <button className="btn-ghost btn-sm" aria-expanded={editing === s.id} onClick={() => setEditing(editing === s.id ? null : s.id)}>{t("pkg.edit")}</button>
+                <button className="btn-ghost btn-sm text-rose-600" onClick={run(() => api(`/api/designers/me/services/${s.id}`, { method: "DELETE" }))}>{t("common.delete")}</button></span>
+            </div>
+            {editing === s.id && <PackageEditor service={s} onSaved={() => { setEditing(null); load().catch((e) => setError(e.message)); }} />}
           </li>
         ))}</ul>
         <form className="grid gap-2 rounded-xl bg-canvas p-3 sm:grid-cols-[1fr_160px_140px_auto]" onSubmit={run(async () => {

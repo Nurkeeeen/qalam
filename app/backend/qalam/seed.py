@@ -3,7 +3,7 @@
 Запуск: python -m qalam.seed  (пересоздаёт БД)
 Демо-пароль для всех аккаунтов: demo12345 (только локальная разработка).
 """
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
 from .db import Base, SessionLocal, engine
 from .models import (
@@ -16,6 +16,7 @@ from .models import (
     PortfolioItem,
     Review,
     Service,
+    ServicePackage,
     User,
 )
 from .security import hash_password
@@ -60,6 +61,33 @@ CASES = {
                      ("Открытки к Наурызу", "Серия из 4 иллюстраций с национальным орнаментом.")],
 }
 
+# Что входит в пакеты (вымышленные демо-формулировки): базовый / стандарт / премиум
+INCLUDES = {
+    "branding": ("Логотип и 2 цвета; PNG, SVG",
+                 "Логотип, палитра, шрифты; визитка и аватар для соцсетей",
+                 "Полный фирменный стиль; гайдлайн 10+ страниц; макеты носителей"),
+    "logo": ("1 концепция; PNG и SVG",
+             "3 концепции; версии для светлого и тёмного фона",
+             "5 концепций; фавикон и аватар; исходники AI/Figma"),
+    "social": ("5 шаблонов в Canva",
+               "10 шаблонов: сторис + посты",
+               "20 шаблонов; обложки highlights; исходники Figma"),
+    "menu": ("1 страница; PDF для печати",
+             "2 страницы, kk/ru; PDF + PNG для соцсетей",
+             "До 6 страниц, kk/ru; настенное меню; исходники"),
+    "packaging": ("Этикетка 1 SKU; PDF для печати",
+                  "Этикетка 3 SKU; 3D-визуализация",
+                  "Линейка до 6 SKU; коробка + этикетка; подготовка к типографии"),
+    "web": ("1 экран, десктоп",
+            "Лендинг до 6 блоков; десктоп + мобильный",
+            "Лендинг до 12 блоков; UI-кит; передача в разработку"),
+    "illustration": ("1 иллюстрация; PNG",
+                     "3 иллюстрации; PNG + SVG",
+                     "Персонаж в 6 эмоциях; стикерпак; исходники"),
+}
+# Пункты разделены «; » — в БД храним по строке на пункт
+INCLUDES = {k: tuple(x.replace("; ", "\n") for x in v) for k, v in INCLUDES.items()}
+
 CUSTOMERS = [("Кофейня «Тестовая»", "customer1@qalam.demo"), ("Магазин «Демо-шоп»", "customer2@qalam.demo"),
              ("ИП Пример", "customer3@qalam.demo")]
 
@@ -83,7 +111,13 @@ def run() -> None:
             db.add(PortfolioItem(designer_id=u.id, title=title, description=desc,
                                  image_url=f"placeholder:{c}:{i * 10 + k}", category=c))
         for title, c, price in services:
-            db.add(Service(designer_id=u.id, title=title, category=c, price_kzt=price))
+            svc = Service(designer_id=u.id, title=title, category=c, price_kzt=price)
+            # Демо-пакеты: стандарт ≈ ×1,7, премиум ≈ ×2,8 от базовой цены (допущение для демо)
+            plan = zip(("basic", "standard", "premium"), (1, 1.7, 2.8), (3, 5, 10), (1, 2, 4), INCLUDES[c], strict=True)
+            for tier, mult, days, revisions, inc in plan:
+                svc.packages.append(ServicePackage(tier=tier, price_kzt=int(round(price * mult, -3)), delivery_days=days,
+                                                   revisions=revisions, includes=inc))
+            db.add(svc)
         designers.append(u)
     customers = []
     for name, email in CUSTOMERS:
@@ -121,6 +155,9 @@ def run() -> None:
               deadline=today - timedelta(days=12), designer_id=d[5].id, price_agreed_kzt=15000,
               status="completed", paid=True),
     ]
+    for o in orders:
+        if o.status == "completed":
+            o.completed_at = datetime.combine(o.deadline - timedelta(days=2), time(12), tzinfo=timezone.utc)
     db.add_all(orders)
     db.flush()
     db.add(OrderResponse(order_id=orders[0].id, designer_id=d[0].id, message="Сделаю 3 варианта, срок 7 дней.", price_kzt=45000))

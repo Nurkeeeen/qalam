@@ -4,6 +4,7 @@ import { api, type DesignerCard, type Order } from "../api";
 import { useI18n, type Key } from "../i18n";
 import { IconArrowRight, IconBriefcase, IconChat, IconSearch, IconShield, IconStar, IconWallet } from "../components/icons";
 import { CATEGORIES, CAT_STYLE, DesignerTile, SkeletonGrid, WorkImage } from "../components/ui";
+import { clearRecent, getRecent } from "../recent";
 
 export default function Home() {
   const { t } = useI18n();
@@ -11,6 +12,8 @@ export default function Home() {
   const [designers, setDesigners] = useState<DesignerCard[] | null>(null);
   const [openOrders, setOpenOrders] = useState<number | null>(null);
   const [q, setQ] = useState("");
+  const [recentIds, setRecentIds] = useState<number[]>(getRecent);
+  const recent = recentIds.map((id) => designers?.find((d) => d.id === id)).filter((d): d is DesignerCard => !!d).slice(0, 4);
 
   useEffect(() => {
     api<DesignerCard[]>("/api/designers").then(setDesigners).catch(() => setDesigners([]));
@@ -111,6 +114,17 @@ export default function Home() {
           ))}
         </div>
       </section>
+
+      {/* Недавно просмотренные — хранится только в браузере */}
+      {recent.length > 0 && (
+        <section className="space-y-5" data-testid="recent">
+          <div className="flex items-end justify-between gap-4">
+            <h2 className="section-title">{t("recent.title")}</h2>
+            <button className="link text-sm" onClick={() => { clearRecent(); setRecentIds([]); }}>{t("recent.clear")}</button>
+          </div>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{recent.map((d) => <DesignerTile key={d.id} d={d} />)}</div>
+        </section>
+      )}
 
       {/* Дизайнеры */}
       <section className="space-y-5">

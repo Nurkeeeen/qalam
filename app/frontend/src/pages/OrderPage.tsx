@@ -165,7 +165,9 @@ export default function OrderPage() {
       {isDesigner && o.status === "in_progress" && <button className="btn-primary btn-lg" onClick={() => setStatus("review")}>{t("order.toReview")}</button>}
       {isCustomer && o.status === "review" && <>
         <button className="btn-primary btn-lg" onClick={() => setStatus("completed")}><IconCheck className="h-5 w-5" /> {t("order.complete")}</button>
-        <button className="btn-ghost" onClick={() => setStatus("in_progress")}>{t("order.rework")}</button>
+        {o.revisions_allowed !== null && o.revisions_used >= o.revisions_allowed
+          ? <p className="rounded-xl bg-accent-50 px-3 py-2 text-xs text-accent-700">{t("pkg.noRevisionsLeft")}</p>
+          : <button className="btn-ghost" onClick={() => setStatus("in_progress")}>{t("order.rework")}{o.revisions_allowed !== null && ` (${o.revisions_allowed - o.revisions_used})`}</button>}
       </>}
       {isCustomer && o.status === "open" && <button className="btn-ghost text-rose-600 hover:border-rose-200 hover:bg-rose-50 dark:hover:border-rose-400/30 dark:hover:bg-rose-400/10" onClick={() => setStatus("cancelled")}>{t("order.cancel")}</button>}
     </div>
@@ -183,6 +185,7 @@ export default function OrderPage() {
         <div className="space-y-5">
           <section className="card space-y-4">
             <div className="flex flex-wrap items-center gap-2"><StatusBadge status={o.status} /><CategoryChip cat={o.category} />
+              {o.package_tier && <span className="rounded-full bg-accent-50 px-2.5 py-0.5 text-xs font-bold text-accent-700" data-testid="package-tier">{t("pkg.badge")}: {t(`tier.${o.package_tier}` as Key)}</span>}
               <FavButton kind="order" id={o.id} className="ml-auto border border-slate-200 shadow-none" /></div>
             <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">{o.title}</h1>
             <p className="whitespace-pre-line leading-relaxed text-ink-soft">{o.description}</p>
@@ -356,7 +359,12 @@ export default function OrderPage() {
               <div className="flex items-center justify-between gap-2"><dt className="text-ink-mute">{t("order.designer")}</dt>
                 <dd><Link className="font-semibold text-brand-700 hover:underline" to={`/designers/${o.designer_id}`}>{o.designer_name}</Link></dd></div>
             )}
-            <div className="flex items-center justify-between gap-2"><dt className="text-ink-mute">{t("common.responses")}</dt><dd className="font-semibold">{o.responses_count}</dd></div>
+            {o.revisions_allowed !== null ? (
+              <div className="flex items-center justify-between gap-2"><dt className="text-ink-mute">{t("pkg.revisions")}</dt>
+                <dd className={`font-semibold ${o.revisions_used >= o.revisions_allowed ? "text-accent-600" : ""}`} data-testid="revisions">{o.revisions_used} {t("pkg.of")} {o.revisions_allowed}</dd></div>
+            ) : (
+              <div className="flex items-center justify-between gap-2"><dt className="text-ink-mute">{t("common.responses")}</dt><dd className="font-semibold">{o.responses_count}</dd></div>
+            )}
           </dl>
           {actions}
         </aside>

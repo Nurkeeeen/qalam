@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, type DesignerDetail, type Portfolio } from "../api";
 import { useAuth } from "../auth";
-import { fmtKzt, useI18n } from "../i18n";
+import { fmtDate, fmtKzt, useI18n } from "../i18n";
 import { IconClose, IconPin, IconPlus, IconStar } from "../components/icons";
-import { Avatar, CategoryChip, EmptyState, ErrorBox, FavButton, Stars, WorkImage } from "../components/ui";
+import { Avatar, CategoryChip, EmptyState, ErrorBox, FavButton, LevelBadge, reviewsLabel, Stars, WorkImage } from "../components/ui";
+import { PackageCard, RatingBreakdown } from "../components/packages";
+import { pushRecent } from "../recent";
 
 /** Просмотр кейса: большое изображение и описание (задача → решение → результат). */
 function CaseModal({ item, onClose }: { item: Portfolio; onClose: () => void }) {
@@ -31,16 +33,28 @@ function CaseModal({ item, onClose }: { item: Portfolio; onClose: () => void }) 
 
 export default function DesignerPage() {
   const { id } = useParams();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { user } = useAuth();
   const [d, setD] = useState<DesignerDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Portfolio | null>(null);
-  useEffect(() => { api<DesignerDetail>(`/api/designers/${id}`).then(setD).catch((e) => setError(e.message)); }, [id]);
+  useEffect(() => {
+    api<DesignerDetail>(`/api/designers/${id}`).then((x) => { setD(x); pushRecent(x.id); }).catch((e) => setError(e.message));
+  }, [id]);
 
   if (error) return <ErrorBox error={error} />;
   if (!d) return <div className="grid gap-6 lg:grid-cols-3"><div className="skeleton h-80" /><div className="skeleton h-80 lg:col-span-2" /></div>;
   const canOrder = !user || user.role === "customer";
+  const withPackages = d.services.filter((s) => s.packages.length > 0);
+  const plain = d.services.filter((s) => s.packages.length === 0);
+  const since = fmtDate(d.member_since, lang);
+  // Статистика только из данных платформы; «—», если данных пока нет
+  const stats = [
+    { label: t("stats.completed"), value: String(d.completed_orders) },
+    { label: t("stats.onTime"), value: d.on_time_pct === null ? "—" : `${d.on_time_pct}%` },
+    { label: t("stats.response"), value: d.response_hours === null ? "—" : d.response_hours < 1 ? t("stats.underHour") : `~${Math.round(d.response_hours)} ${t("stats.hours")}` },
+    { label: t("stats.since"), value: since },
+  ];
   return (
     <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
       <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
@@ -50,6 +64,7 @@ export default function DesignerPage() {
             <Avatar name={d.name} size="lg" />
             <div>
               <h1 className="text-2xl font-extrabold">{d.name}</h1>
+              <LevelBadge level={d.level} className="mt-1" />
               {d.city && <p className="mt-0.5 inline-flex items-center gap-1 text-sm text-ink-mute"><IconPin className="h-4 w-4" />{d.city}</p>}
             </div>
             <Stars value={d.rating_avg} count={d.rating_count} />
@@ -58,6 +73,11 @@ export default function DesignerPage() {
             {canOrder && <Link to="/orders/new" className="btn-primary w-full"><IconPlus className="h-4 w-4" />{t("nav.newOrder")}</Link>}
           </div>
         </div>
+        <dl className="card grid grid-cols-2 gap-x-4 gap-y-3 p-4 sm:p-5" data-testid="designer-stats">
+          {stats.map((x) => (
+            <div key={x.label}><dt className="text-xs text-ink-mute">{x.label}</dt><dd className="font-display text-base font-extrabold">{x.value}</dd></div>
+          ))}
+        </dl>
         <div className="card">
           <h2 className="mb-1.5 text-sm font-semibold uppercase tracking-wide text-ink-mute">{t("designer.about")}</h2>
           <p className="text-sm leading-relaxed text-ink-soft">{d.bio || "—"}</p>
@@ -82,20 +102,34 @@ export default function DesignerPage() {
           )}
         </section>
 
-        <section className="card">
-          <h2 className="section-title mb-2">{t("designer.services")}</h2>
-          <ul className="divide-y divide-slate-100">
-            {d.services.map((s) => (
+        <section className="card space-y-4">
+          <div>
+            <h2 className="section-title">{t("designer.services")}</h2>
+            {withPackages.length > 0 && <p className="muted">{t("pkg.subtitle")}</p>}
+          </div>
+          {withPackages.length > 0 && (
+            <div className="grid gap-4 md:grid-cols-2" data-testid="packages">
+              {withPackages.map((s) => <PackageCard key={s.id} service={s} designer={d.name} designerId={d.id} />)}
+            </div>
+          )}
+          {plain.length > 0 && <ul className="divide-y divide-slate-100">
+            {plain.map((s) => (
               <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                 <span className="flex items-center gap-2 font-medium">{s.title} <CategoryChip cat={s.category} /></span>
                 <span className="font-display text-lg font-extrabold">{fmtKzt(s.price_kzt)}</span>
               </li>
             ))}
-          </ul>
+          </ul>}
         </section>
 
         <section className="card">
           <h2 className="section-title mb-4">{t("designer.reviews")}</h2>
+          {d.reviews.length > 0 && (
+            <div className="mb-5 grid items-center gap-4 rounded-xl bg-canvas p-4 sm:grid-cols-[140px_1fr]">
+              <div className="text-center sm:text-left"><p className="font-display text-4xl font-extrabold">{d.rating_avg.toFixed(1)}</p><Stars value={d.rating_avg} bare /><p className="mt-1 text-xs text-ink-mute">{reviewsLabel(d.rating_count, lang)}</p></div>
+              <RatingBreakdown data={d.rating_breakdown} total={d.reviews.length} />
+            </div>
+          )}
           {d.reviews.length === 0 ? (
             <EmptyState icon={<IconStar className="h-6 w-6" />} title={t("designer.noReviews")} />
           ) : (

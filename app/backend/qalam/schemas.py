@@ -61,9 +61,23 @@ class ServiceIn(Strict):
     price_kzt: int = Field(gt=0, le=10_000_000)
 
 
+class PackageIn(Strict):
+    tier: Literal["basic", "standard", "premium"]
+    price_kzt: int = Field(gt=0, le=10_000_000)
+    delivery_days: int = Field(ge=1, le=90)
+    revisions: int = Field(ge=0, le=10)
+    includes: str = Field(default="", max_length=1000)
+
+
+class PackageOut(PackageIn):
+    model_config = ConfigDict(from_attributes=True, extra="ignore")
+    id: int
+
+
 class ServiceOut(ServiceIn):
     model_config = ConfigDict(from_attributes=True, extra="ignore")
     id: int
+    packages: list[PackageOut] = []
 
 
 class ProfileIn(Strict):
@@ -90,6 +104,8 @@ class DesignerCard(BaseModel):
     rating_count: int
     min_price_kzt: int | None
     cover_url: str | None
+    level: Literal["new", "level1", "level2", "top"] = "new"
+    completed_orders: int = 0
 
 
 class DesignerDetail(DesignerCard):
@@ -97,6 +113,10 @@ class DesignerDetail(DesignerCard):
     portfolio: list[PortfolioOut]
     services: list[ServiceOut]
     reviews: list[ReviewOut]
+    member_since: datetime
+    rating_breakdown: dict[int, int]       # звёзды → число отзывов
+    on_time_pct: int | None                # доля заказов, сданных не позже срока; None — нет данных
+    response_hours: float | None           # среднее время ответа в чате заказа; None — нет данных
 
 
 class OrderIn(Strict):
@@ -124,6 +144,9 @@ class OrderOut(BaseModel):
     designer_name: str | None
     responses_count: int
     created_at: datetime
+    package_tier: str | None = None
+    revisions_allowed: int | None = None
+    revisions_used: int = 0
 
 
 class ResponseIn(Strict):
@@ -245,3 +268,10 @@ class CustomerProfileOut(BaseModel):
     rating_count: int
     reviews: list[ReviewOut]
     open_orders: list["OrderOut"]
+
+
+class DirectOrderIn(Strict):
+    """Заказ пакета напрямую у дизайнера: цена, срок и правки берутся из пакета, заказчик пишет только ТЗ."""
+
+    package_id: int = Field(gt=0)
+    description: str = Field(min_length=10, max_length=5000)

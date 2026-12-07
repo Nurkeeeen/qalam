@@ -33,6 +33,10 @@ MIGRATIONS = [
     ("users", "consent_version", "VARCHAR(20)"),   # версия политики, с которой согласился пользователь
     ("users", "deleted_at", "DATETIME"),           # RISK-6: удаление аккаунта (обезличивание)
     ("portfolio_items", "description", "TEXT DEFAULT ''"),  # описание кейса в портфолио
+    ("orders", "package_tier", "VARCHAR(20)"),              # заказ пакета напрямую (итерация 5)
+    ("orders", "revisions_allowed", "INTEGER"),             # лимит правок по пакету; NULL — без лимита
+    ("orders", "revisions_used", "INTEGER DEFAULT 0"),
+    ("orders", "completed_at", "DATETIME"),                 # для метрики «сдаёт вовремя»
 ]
 
 

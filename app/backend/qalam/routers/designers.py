@@ -10,10 +10,11 @@ from sqlalchemy.orm import Session, selectinload
 
 from ..cache import cached
 from ..db import get_db
-from ..models import DesignerProfile, PortfolioItem, Review, Service, User
+from ..models import DesignerProfile, PortfolioItem, Review, Service, ServicePackage, User
 from ..schemas import (
     DesignerCard,
     DesignerDetail,
+    PackageIn,
     PortfolioIn,
     PortfolioOut,
     ProfileIn,
@@ -22,6 +23,7 @@ from ..schemas import (
     ServiceOut,
 )
 from ..security import require_role
+from ..stats import Stats, completed_stats, level_for, response_hours
 
 router = APIRouter(prefix="/api/designers", tags=["designers"])
 media = APIRouter(prefix="/api/media", tags=["media"])
@@ -43,8 +45,11 @@ def _image_ext(content: bytes) -> str | None:
     return None
 
 
-def to_card(p: DesignerProfile) -> DesignerCard:
+def to_card(p: DesignerProfile, st: Stats | None = None) -> DesignerCard:
+    st = st or Stats()
     return DesignerCard(
+        level=level_for(p, st),
+        completed_orders=st.completed,
         id=p.user_id,
         name=p.user.name,
         city=p.city,
@@ -64,7 +69,7 @@ def _load(db: Session):
         .options(
             selectinload(DesignerProfile.user),
             selectinload(DesignerProfile.portfolio),
-            selectinload(DesignerProfile.services),
+            selectinload(DesignerProfile.services).selectinload(Service.packages),
         )
     )
 
@@ -85,6 +90,7 @@ def list_designers(
 
 def _list_designers(db, q, category, price_max, rating_min, sort, city=None) -> list[DesignerCard]:
     profiles = db.scalars(_load(db)).all()
+    stats = completed_stats(db, [p.user_id for p in profiles])
     out = []
     for p in profiles:
         if category and category not in p.category_list:
@@ -99,7 +105,7 @@ def _list_designers(db, q, category, price_max, rating_min, sort, city=None) -> 
             hay = " ".join([p.user.name, p.bio, p.city, *[s.title for s in p.services]]).lower()
             if q.lower() not in hay:
                 continue
-        out.append(to_card(p))
+        out.append(to_card(p, stats.get(p.user_id)))
     if sort == "price":
         out.sort(key=lambda c: (c.min_price_kzt is None, c.min_price_kzt or 0))
     else:
@@ -123,9 +129,17 @@ def get_designer(designer_id: int, db: Session = Depends(get_db)):
     reviews = db.scalars(
         select(Review).where(Review.designer_id == designer_id).order_by(Review.created_at.desc())
     ).all()
-    card = to_card(p)
+    st = completed_stats(db, [p.user_id]).get(p.user_id, Stats())
+    card = to_card(p, st)
+    breakdown = {n: 0 for n in range(5, 0, -1)}
+    for r in reviews:
+        breakdown[r.rating] += 1
     return DesignerDetail(
         **card.model_dump(),
+        member_since=p.user.created_at,
+        rating_breakdown=breakdown,
+        on_time_pct=st.on_time_pct,
+        response_hours=response_hours(db, p.user_id),
         bio=p.bio,
         portfolio=[PortfolioOut.model_validate(x) for x in p.portfolio],
         services=[ServiceOut.model_validate(x) for x in p.services],
@@ -218,6 +232,31 @@ def add_service(data: ServiceIn, db: Session = Depends(get_db), user: User = Dep
     s = Service(designer_id=user.id, **data.model_dump())
     db.add(s)
     db.commit()
+    return s
+
+
+@router.put("/me/services/{service_id}/packages", response_model=ServiceOut)
+def set_packages(service_id: int, data: list[PackageIn], db: Session = Depends(get_db),
+                 user: User = Depends(require_role("designer"))):
+    """Заменяет пакеты услуги (0–3: базовый, стандарт, премиум). Цена «от» услуги = цена самого дешёвого пакета."""
+    s = db.get(Service, service_id)
+    if s is None or s.designer_id != user.id:
+        raise HTTPException(404, "Услуга не найдена")
+    tiers = [x.tier for x in data]
+    if len(tiers) != len(set(tiers)):
+        raise HTTPException(422, "Каждый уровень пакета — не больше одного раза")
+    order = {"basic": 0, "standard": 1, "premium": 2}
+    ordered = sorted(data, key=lambda x: order[x.tier])
+    if any(a.price_kzt > b.price_kzt for a, b in zip(ordered, ordered[1:], strict=False)):
+        raise HTTPException(422, "Пакет уровнем выше не может стоить дешевле")
+    s.packages.clear()
+    db.flush()
+    for x in ordered:
+        s.packages.append(ServicePackage(**x.model_dump()))
+    if ordered:
+        s.price_kzt = ordered[0].price_kzt
+    db.commit()
+    db.refresh(s)
     return s
 
 

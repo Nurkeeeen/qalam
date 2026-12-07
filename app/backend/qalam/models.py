@@ -73,7 +73,29 @@ class Service(Base):
     designer_id: Mapped[int] = mapped_column(ForeignKey("designer_profiles.user_id"), index=True)
     title: Mapped[str] = mapped_column(String(160))
     category: Mapped[str] = mapped_column(String(40))
+    price_kzt: Mapped[int] = mapped_column(Integer)  # «от»: минимальная цена (если есть пакеты — цена базового)
+
+    packages: Mapped[list["ServicePackage"]] = relationship(
+        back_populates="service", cascade="all, delete-orphan", order_by="ServicePackage.price_kzt")
+
+
+PACKAGE_TIERS = ["basic", "standard", "premium"]
+
+
+class ServicePackage(Base):
+    """Пакет услуги: фиксированные цена, срок и число правок — заказчик заказывает без торга (как на Fiverr)."""
+
+    __tablename__ = "service_packages"
+    __table_args__ = (UniqueConstraint("service_id", "tier"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    service_id: Mapped[int] = mapped_column(ForeignKey("services.id"), index=True)
+    tier: Mapped[str] = mapped_column(String(20))  # basic | standard | premium
     price_kzt: Mapped[int] = mapped_column(Integer)
+    delivery_days: Mapped[int] = mapped_column(Integer)
+    revisions: Mapped[int] = mapped_column(Integer)
+    includes: Mapped[str] = mapped_column(Text, default="")  # что входит, по строке на пункт
+
+    service: Mapped[Service] = relationship(back_populates="packages")
 
 
 class Order(Base):
@@ -90,6 +112,11 @@ class Order(Base):
     price_agreed_kzt: Mapped[int | None] = mapped_column(Integer, nullable=True)
     paid: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Заказ пакета напрямую у дизайнера (без биржи): уровень пакета и лимит правок
+    package_tier: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    revisions_allowed: Mapped[int | None] = mapped_column(Integer, nullable=True)  # None — без лимита
+    revisions_used: Mapped[int] = mapped_column(Integer, default=0)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     customer: Mapped[User] = relationship(foreign_keys=[customer_id])
     designer: Mapped[User | None] = relationship(foreign_keys=[designer_id])
