@@ -4,7 +4,7 @@ export interface DesignerCard {
   id: number; name: string; city: string; categories: string[]; rating_avg: number; rating_count: number;
   min_price_kzt: number | null; cover_url: string | null;
 }
-export interface Portfolio { id: number; title: string; image_url: string; category: string }
+export interface Portfolio { id: number; title: string; image_url: string; category: string; description: string }
 export interface Service { id: number; title: string; category: string; price_kzt: number }
 export interface Review { id: number; rating: number; text: string; author_name: string; created_at: string }
 export interface DesignerDetail extends DesignerCard { bio: string; portfolio: Portfolio[]; services: Service[]; reviews: Review[] }
@@ -17,10 +17,20 @@ export interface OrderResponse { id: number; designer_id: number; designer_name:
 export interface Message { id: number; author_id: number; author_name: string; text: string; created_at: string }
 export interface Attachment { id: number; filename: string; size: number; uploader_id: number; created_at: string }
 export interface Match { designer_id: number; name: string; score: number; reason: string }
+export type FavKind = "designer" | "order";
+export interface Favorite { kind: FavKind; target_id: number }
+export interface Notification {
+  id: number; kind: "response" | "accepted" | "paid" | "status" | "message" | "review"; order_id: number | null;
+  order_title: string; actor_name: string; status: string; read: boolean; created_at: string;
+}
+export interface CustomerProfile {
+  id: number; name: string; member_since: string; orders_total: number; orders_completed: number;
+  rating_avg: number; rating_count: number; reviews: Review[]; open_orders: Order[];
+}
 
 const BASE = import.meta.env.VITE_API_URL ?? "";
 
-function token(): string | null {
+export function token(): string | null {
   try { return localStorage.getItem("qalam.token"); } catch { return null; }
 }
 
@@ -58,4 +68,10 @@ export async function downloadFile(orderId: number, f: Attachment) {
   a.download = f.filename;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+/** Адрес WebSocket того же хоста (через Vite-прокси в разработке и nginx в Docker). */
+export function wsUrl(path: string) {
+  const base = BASE ? new URL(BASE) : window.location;
+  return `${base.protocol === "https:" ? "wss:" : "ws:"}//${base.host}${path}`;
 }

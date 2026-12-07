@@ -1,4 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+import os
+import re
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -18,6 +24,23 @@ from ..schemas import (
 from ..security import require_role
 
 router = APIRouter(prefix="/api/designers", tags=["designers"])
+media = APIRouter(prefix="/api/media", tags=["media"])
+
+UPLOAD_DIR = Path(os.getenv("QALAM_UPLOAD_DIR", str(Path(__file__).resolve().parents[2] / "uploads")))
+PORTFOLIO_DIR = UPLOAD_DIR / "portfolio"
+MAX_IMAGE = 5 * 1024 * 1024
+SAFE_NAME = re.compile(r"^[0-9a-f]{32}\.(png|jpg|webp)$")
+
+
+def _image_ext(content: bytes) -> str | None:
+    """Тип по сигнатуре файла, а не по расширению или Content-Type (их легко подделать)."""
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return ".webp"
+    return None
 
 
 def to_card(p: DesignerProfile) -> DesignerCard:
@@ -54,16 +77,19 @@ def list_designers(
     price_max: int | None = Query(None, gt=0),
     rating_min: float | None = Query(None, ge=0, le=5),
     sort: str = Query("rating", pattern="^(rating|price)$"),
+    city: str | None = Query(None, max_length=80),
 ):
-    key = f"designers|{q}|{category}|{price_max}|{rating_min}|{sort}"
-    return cached(key, lambda: _list_designers(db, q, category, price_max, rating_min, sort))
+    key = f"designers|{q}|{category}|{price_max}|{rating_min}|{sort}|{city}"
+    return cached(key, lambda: _list_designers(db, q, category, price_max, rating_min, sort, city))
 
 
-def _list_designers(db, q, category, price_max, rating_min, sort) -> list[DesignerCard]:
+def _list_designers(db, q, category, price_max, rating_min, sort, city=None) -> list[DesignerCard]:
     profiles = db.scalars(_load(db)).all()
     out = []
     for p in profiles:
         if category and category not in p.category_list:
+            continue
+        if city and p.city.strip().casefold() != city.strip().casefold():
             continue
         if rating_min is not None and p.rating_avg < rating_min:
             continue
@@ -79,6 +105,14 @@ def _list_designers(db, q, category, price_max, rating_min, sort) -> list[Design
     else:
         out.sort(key=lambda c: (-c.rating_avg, -c.rating_count))
     return out
+
+
+@router.get("/cities", response_model=list[str])
+def cities(db: Session = Depends(get_db)):
+    def produce() -> list[str]:
+        return sorted({p.city.strip() for p in db.scalars(_load(db)).all() if p.city.strip()})
+
+    return cached("designers|cities", produce)
 
 
 @router.get("/{designer_id}", response_model=DesignerDetail)
@@ -126,6 +160,43 @@ def add_portfolio(data: PortfolioIn, db: Session = Depends(get_db), user: User =
     db.add(item)
     db.commit()
     return item
+
+
+@router.post("/me/portfolio/upload", response_model=PortfolioOut, status_code=201)
+async def upload_portfolio(
+    file: UploadFile = File(...),
+    title: str = Form(...),
+    category: str = Form(...),
+    description: str = Form(""),
+    db: Session = Depends(get_db),
+    user: User = Depends(require_role("designer")),
+):
+    try:  # те же правила, что у JSON-варианта (категория, длины полей)
+        data = PortfolioIn(title=title, category=category, description=description, image_url="-")
+    except ValueError as e:
+        raise HTTPException(422, "Проверьте название, категорию и описание") from e
+    content = await file.read(MAX_IMAGE + 1)
+    if len(content) > MAX_IMAGE:
+        raise HTTPException(413, "Изображение больше 5 МБ")
+    ext = _image_ext(content)
+    if ext is None:
+        raise HTTPException(415, "Допустимы только изображения PNG, JPG или WEBP")
+    PORTFOLIO_DIR.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid.uuid4().hex}{ext}"
+    (PORTFOLIO_DIR / name).write_bytes(content)
+    _my_profile(db, user)
+    item = PortfolioItem(designer_id=user.id, title=data.title, category=data.category,
+                         description=data.description, image_url=f"/api/media/portfolio/{name}")
+    db.add(item)
+    db.commit()
+    return item
+
+
+@media.get("/portfolio/{name}")
+def portfolio_image(name: str):
+    if not SAFE_NAME.match(name) or not (PORTFOLIO_DIR / name).is_file():
+        raise HTTPException(404, "Изображение не найдено")
+    return FileResponse(PORTFOLIO_DIR / name, headers={"Cache-Control": "public, max-age=86400"})
 
 
 @router.delete("/me/portfolio/{item_id}", status_code=204)

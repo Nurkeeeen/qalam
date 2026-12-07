@@ -5,7 +5,7 @@ import { useI18n, type Key } from "../i18n";
 import { IconSearch } from "../components/icons";
 import { CATEGORIES, DesignerTile, EmptyState, ErrorBox, PageHeader, SkeletonGrid } from "../components/ui";
 
-const KEYS = ["q", "category", "price_max", "rating_min", "sort"];
+const KEYS = ["q", "category", "city", "price_max", "rating_min", "sort"];
 
 export default function Catalog() {
   const { t } = useI18n();
@@ -13,6 +13,9 @@ export default function Catalog() {
   const [items, setItems] = useState<DesignerCard[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showFilters, setShowFilters] = useState(false);
+  const [cities, setCities] = useState<string[]>([]);
+
+  useEffect(() => { api<string[]>("/api/designers/cities").then(setCities).catch(() => {}); }, []);
 
   useEffect(() => {
     const qs = new URLSearchParams();
@@ -63,6 +66,13 @@ export default function Catalog() {
               <select id="f-cat" className="input" aria-label={t("filter.category")} value={params.get("category") ?? ""} onChange={(e) => set("category", e.target.value)}>
                 <option value="">{t("filter.all")}</option>
                 {CATEGORIES.map((c) => <option key={c} value={c}>{t(`cat.${c}` as Key)}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="f-city">{t("filter.city")}</label>
+              <select id="f-city" className="input" value={params.get("city") ?? ""} onChange={(e) => set("city", e.target.value)}>
+                <option value="">{t("filter.allCities")}</option>
+                {cities.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div>

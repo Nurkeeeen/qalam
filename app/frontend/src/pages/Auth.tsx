@@ -46,7 +46,7 @@ export function Login() {
           <input id="pw" className="input" type="password" required autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></div>
         <button className="btn-primary btn-lg w-full" disabled={busy}>{t("nav.login")}</button>
       </form>
-      <p className="rounded-xl bg-sun-50 px-3 py-2 text-xs text-amber-900">{t("auth.demoHint")}</p>
+      <p className="rounded-xl bg-sun-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-400/10 dark:text-amber-200">{t("auth.demoHint")}</p>
     </AuthShell>
   );
 }

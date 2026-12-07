@@ -16,7 +16,7 @@ export default function Admin() {
   };
   useEffect(load, []);
   const toggle = (u: User) => api(`/api/admin/users/${u.id}/block?blocked=${!u.is_blocked}`, { method: "POST" }).then(load).catch((e) => setError(e.message));
-  const roleTone: Record<string, string> = { designer: "bg-indigo-50 text-indigo-700", customer: "bg-amber-50 text-amber-800", admin: "bg-ink text-white" };
+  const roleTone: Record<string, string> = { designer: "bg-indigo-50 text-indigo-700 dark:bg-indigo-400/15 dark:text-indigo-200", customer: "bg-amber-50 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200", admin: "bg-night text-white dark:bg-brand-500" };
 
   return (
     <div className="space-y-6">

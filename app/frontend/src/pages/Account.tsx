@@ -42,9 +42,9 @@ export default function Account() {
         <IconShield className="h-6 w-6 shrink-0 text-brand-600" />
         <p className="text-sm text-ink-soft">{t("account.consentInfo")} <b>{PRIVACY_VERSION}</b> · <Link to="/privacy" className="link">{t("footer.privacy")}</Link></p>
       </section>
-      <form onSubmit={remove} className="card space-y-4 border-rose-200">
+      <form onSubmit={remove} className="card space-y-4 border-rose-200 dark:border-rose-400/30">
         <div>
-          <h2 className="text-lg font-bold text-rose-700">{t("account.deleteTitle")}</h2>
+          <h2 className="text-lg font-bold text-rose-700 dark:text-rose-300">{t("account.deleteTitle")}</h2>
           <p className="mt-1 text-sm text-ink-soft">{t("account.deleteText")}</p>
         </div>
         <ErrorBox error={error} />

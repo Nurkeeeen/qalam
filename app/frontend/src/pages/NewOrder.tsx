@@ -4,11 +4,12 @@ import { api, type Order } from "../api";
 import { fmtKzt, useI18n, type Key } from "../i18n";
 import { IconCheck, IconSparkles } from "../components/icons";
 import { CATEGORIES, CAT_STYLE, ErrorBox, PageHeader } from "../components/ui";
+import { BRIEFS, type Brief } from "../briefs";
 
 const BUDGETS = [15000, 30000, 50000, 100000];
 
 export default function NewOrder() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const nav = useNavigate();
   const inTwoWeeks = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
   const today = new Date().toISOString().slice(0, 10);
@@ -17,6 +18,16 @@ export default function NewOrder() {
   const [suggesting, setSuggesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [brief, setBrief] = useState<string | null>(null);
+
+  const applyBrief = (b: Brief) => {
+    const dirty = f.description.trim().length > 0 && !BRIEFS.some((x) => x.description[lang] === f.description);
+    if (dirty && !window.confirm(t("brief.replace"))) return;
+    setBrief(b.id);
+    setHint(null);
+    setF({ title: b.title[lang], description: b.description[lang], category: b.category, budget_kzt: b.budget,
+      deadline: new Date(Date.now() + b.days * 864e5).toISOString().slice(0, 10) });
+  };
 
   const suggest = async () => {
     setSuggesting(true);
@@ -41,8 +52,22 @@ export default function NewOrder() {
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader title={t("nav.newOrder")} subtitle={t("neworder.subtitle")} />
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_300px]">
-        <form onSubmit={submit} className="card space-y-6">
+        <form onSubmit={submit} className="card min-w-0 space-y-6">
           <ErrorBox error={error} />
+          <div>
+            <p className="label">{t("brief.title")}</p>
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" data-testid="briefs">
+              {BRIEFS.map((b) => (
+                <button type="button" key={b.id} onClick={() => applyBrief(b)} aria-pressed={brief === b.id}
+                  className={`flex min-w-[9.5rem] shrink-0 flex-col items-start gap-1.5 rounded-xl border-2 p-3 text-left transition ${brief === b.id ? "border-accent-500 bg-accent-50" : "border-slate-200 hover:border-accent-300"}`}>
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-lg text-sm font-extrabold ${CAT_STYLE[b.category].tint}`}>{b.icon}</span>
+                  <span className="text-sm font-semibold leading-tight">{b.title[lang]}</span>
+                  <span className="text-xs text-ink-mute">{t("common.from")} {fmtKzt(b.budget)} · {b.days} {t("brief.days")}</span>
+                </button>
+              ))}
+            </div>
+            <p className="hint">{t("brief.hint")}</p>
+          </div>
           <div>
             <label className="label" htmlFor="title">{t("order.title")}</label>
             <input id="title" className="input" required minLength={3} placeholder={t("home.searchPlaceholder")} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
@@ -64,7 +89,7 @@ export default function NewOrder() {
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label={t("order.category")}>
               {CATEGORIES.map((c) => (
                 <button type="button" key={c} role="radio" aria-checked={f.category === c} onClick={() => setF({ ...f, category: c })}
-                  className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 text-left text-sm font-medium transition ${f.category === c ? "border-brand-500 bg-brand-50 text-brand-800" : "border-slate-200 hover:border-slate-300"}`}>
+                  className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 text-left text-sm font-medium transition ${f.category === c ? "border-brand-500 bg-brand-50 text-brand-800 dark:text-brand-800" : "border-slate-200 hover:border-slate-300"}`}>
                   <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold ${CAT_STYLE[c].tint}`}>{CAT_STYLE[c].icon}</span>
                   <span className="truncate">{t(`cat.${c}` as Key)}</span>
                 </button>
@@ -94,7 +119,7 @@ export default function NewOrder() {
           <button className="btn-primary btn-lg w-full" disabled={busy}>{t("order.create")}</button>
         </form>
 
-        <aside className="card space-y-3 bg-gradient-to-br from-white to-sun-50 lg:sticky lg:top-24">
+        <aside className="card space-y-3 bg-gradient-to-br from-surface to-accent-50 lg:sticky lg:top-24">
           <h2 className="font-display text-base font-bold">{t("home.how")}</h2>
           <ol className="space-y-3 text-sm text-ink-soft">
             {(["home.step1", "home.step2", "home.step3"] as Key[]).map((k, i) => (

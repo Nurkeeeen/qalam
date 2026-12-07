@@ -1,10 +1,33 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, type DesignerDetail } from "../api";
+import { api, type DesignerDetail, type Portfolio } from "../api";
 import { useAuth } from "../auth";
 import { fmtKzt, useI18n } from "../i18n";
-import { IconPin, IconPlus, IconStar } from "../components/icons";
-import { Avatar, CategoryChip, EmptyState, ErrorBox, Stars, WorkImage } from "../components/ui";
+import { IconClose, IconPin, IconPlus, IconStar } from "../components/icons";
+import { Avatar, CategoryChip, EmptyState, ErrorBox, FavButton, Stars, WorkImage } from "../components/ui";
+
+/** Просмотр кейса: большое изображение и описание (задача → решение → результат). */
+function CaseModal({ item, onClose }: { item: Portfolio; onClose: () => void }) {
+  const { t } = useI18n();
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-night/70 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="case-title" onClick={onClose}>
+      <div className="animate-fade-up max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl bg-surface shadow-lift sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="relative aspect-[16/10] bg-slate-100"><WorkImage url={item.image_url} title={item.title} />
+          <button className="btn-icon absolute right-3 top-3 bg-surface/90" onClick={onClose} aria-label={t("common.close")}><IconClose className="h-5 w-5" /></button>
+        </div>
+        <div className="space-y-2 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center gap-2"><h2 id="case-title" className="text-xl font-extrabold">{item.title}</h2><CategoryChip cat={item.category} /></div>
+          <p className="whitespace-pre-line text-sm leading-relaxed text-ink-soft">{item.description || t("designer.noCaseText")}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function DesignerPage() {
   const { id } = useParams();
@@ -12,6 +35,7 @@ export default function DesignerPage() {
   const { user } = useAuth();
   const [d, setD] = useState<DesignerDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState<Portfolio | null>(null);
   useEffect(() => { api<DesignerDetail>(`/api/designers/${id}`).then(setD).catch((e) => setError(e.message)); }, [id]);
 
   if (error) return <ErrorBox error={error} />;
@@ -21,7 +45,7 @@ export default function DesignerPage() {
     <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
       <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
         <div className="card overflow-hidden p-0">
-          <div className="h-24 bg-gradient-to-br from-brand-400 to-brand-600" />
+          <div className="relative h-24 bg-gradient-to-br from-violet-600 via-fuchsia-500 to-orange-400"><FavButton kind="designer" id={d.id} className="absolute right-3 top-3" /></div>
           <div className="-mt-10 space-y-3 px-5 pb-5">
             <Avatar name={d.name} size="lg" />
             <div>
@@ -46,10 +70,13 @@ export default function DesignerPage() {
           {d.portfolio.length === 0 ? <p className="muted">{t("common.empty")}</p> : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {d.portfolio.map((p) => (
-                <figure key={p.id} className="group overflow-hidden rounded-xl border border-slate-200/80">
+                <button type="button" key={p.id} onClick={() => setOpen(p)} className="group overflow-hidden rounded-xl border border-slate-200/80 bg-surface text-left transition hover:border-brand-300 hover:shadow-lift">
                   <div className="h-36 overflow-hidden"><WorkImage url={p.image_url} title={p.title} className="transition duration-300 group-hover:scale-105" /></div>
-                  <figcaption className="flex items-center justify-between gap-2 p-2.5 text-xs"><span className="font-medium">{p.title}</span><CategoryChip cat={p.category} /></figcaption>
-                </figure>
+                  <span className="block space-y-1 p-2.5">
+                    <span className="flex items-start justify-between gap-2 text-xs"><span className="font-semibold">{p.title}</span><CategoryChip cat={p.category} /></span>
+                    {p.description && <span className="line-clamp-2 block text-xs text-ink-mute">{p.description}</span>}
+                  </span>
+                </button>
               ))}
             </div>
           )}
@@ -86,6 +113,7 @@ export default function DesignerPage() {
           )}
         </section>
       </div>
+      {open && <CaseModal item={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }

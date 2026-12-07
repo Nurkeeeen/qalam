@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api, type DesignerDetail } from "../api";
 import { useAuth } from "../auth";
 import { fmtKzt, useI18n, type Key } from "../i18n";
-import { IconArrowRight, IconClose, IconPlus } from "../components/icons";
+import { IconArrowRight, IconClose, IconImage, IconPlus, IconUpload } from "../components/icons";
 import { useToast } from "../components/toast";
 import { CATEGORIES, CategoryChip, ErrorBox, PageHeader, WorkImage } from "../components/ui";
 
@@ -13,7 +13,9 @@ export default function Profile() {
   const toast = useToast();
   const [d, setD] = useState<DesignerDetail | null>(null);
   const [f, setF] = useState({ bio: "", city: "", categories: [] as string[] });
-  const [work, setWork] = useState({ title: "", image_url: "", category: "logo" });
+  const [work, setWork] = useState({ title: "", description: "", category: "logo" });
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const [svc, setSvc] = useState({ title: "", category: "logo", price_kzt: 20000 });
   const [error, setError] = useState<string | null>(null);
 
@@ -28,6 +30,12 @@ export default function Profile() {
     e?.preventDefault();
     setError(null);
     try { await fn(); await load(); if (ok) toast(ok); } catch (err) { setError((err as Error).message); }
+  };
+  const pick = (f: File | null) => {
+    if (preview) URL.revokeObjectURL(preview);
+    if (f && f.size > 5 * 1024 * 1024) { setError(t("upload.tooBig")); f = null; }
+    setFile(f);
+    setPreview(f ? URL.createObjectURL(f) : null);
   };
   const toggle = (c: string) => setF({ ...f, categories: f.categories.includes(c) ? f.categories.filter((x) => x !== c) : [...f.categories, c] });
 
@@ -59,23 +67,45 @@ export default function Profile() {
           {d.portfolio.map((p) => (
             <div key={p.id} className="group relative overflow-hidden rounded-xl border border-slate-200/80">
               <div className="h-28"><WorkImage url={p.image_url} title={p.title} /></div>
-              <p className="truncate p-2 text-xs font-medium">{p.title}</p>
+              <p className="truncate px-2 pt-2 text-xs font-medium">{p.title}</p>
+              <p className="line-clamp-2 px-2 pb-2 text-[11px] text-ink-mute">{p.description || "—"}</p>
               <button aria-label={`${t("common.delete")}: ${p.title}`} onClick={run(() => api(`/api/designers/me/portfolio/${p.id}`, { method: "DELETE" }))}
-                className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-rose-600 shadow-soft transition hover:bg-rose-50 sm:opacity-0 sm:group-hover:opacity-100">
+                className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-surface/95 text-rose-600 shadow-soft transition hover:bg-rose-50 dark:hover:bg-rose-400/15 sm:opacity-0 sm:group-hover:opacity-100">
                 <IconClose className="h-4 w-4" />
               </button>
             </div>
           ))}
         </div>
-        <form className="grid gap-2 rounded-xl bg-canvas p-3 sm:grid-cols-[1fr_1fr_160px_auto]" onSubmit={run(async () => {
-          await api("/api/designers/me/portfolio", { method: "POST", json: { ...work, image_url: work.image_url || `placeholder:${work.category}:${Date.now() % 97}` } });
-          setWork({ ...work, title: "", image_url: "" });
-        })}>
-          <input className="input" required aria-label={t("profile.workTitle")} placeholder={t("profile.workTitle")} value={work.title} onChange={(e) => setWork({ ...work, title: e.target.value })} />
-          <input className="input" type="url" aria-label={t("profile.imageUrl")} placeholder={t("profile.imageUrl")} value={work.image_url} onChange={(e) => setWork({ ...work, image_url: e.target.value })} />
-          <select className="input" aria-label={t("order.category")} value={work.category} onChange={(e) => setWork({ ...work, category: e.target.value })}>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{t(`cat.${c}` as Key)}</option>)}</select>
-          <button className="btn-primary"><IconPlus className="h-4 w-4" />{t("profile.addWork")}</button>
+        <form className="grid gap-4 rounded-xl bg-canvas p-4 sm:grid-cols-[220px_1fr]" onSubmit={run(async () => {
+          if (!file) throw new Error(t("upload.chooseFile"));
+          const fd = new FormData();
+          fd.append("file", file);
+          fd.append("title", work.title);
+          fd.append("category", work.category);
+          fd.append("description", work.description);
+          await api("/api/designers/me/portfolio/upload", { method: "POST", body: fd });
+          setWork({ ...work, title: "", description: "" });
+          pick(null);
+        }, t("upload.done"))}>
+          <label className={`relative flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed text-center text-sm transition ${preview ? "border-transparent" : "border-slate-300 hover:border-brand-400 hover:bg-brand-50/50"}`}>
+            {preview ? <img src={preview} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <>
+              <IconImage className="h-8 w-8 text-brand-500" />
+              <span className="font-semibold text-ink">{t("upload.pick")}</span>
+              <span className="text-xs text-ink-mute">{t("upload.rules")}</span>
+            </>}
+            <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={t("upload.pick")}
+              onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+          </label>
+          <div className="space-y-2">
+            <div className="grid gap-2 sm:grid-cols-[1fr_170px]">
+              <input className="input" required maxLength={160} aria-label={t("profile.workTitle")} placeholder={t("profile.workTitle")} value={work.title} onChange={(e) => setWork({ ...work, title: e.target.value })} />
+              <select className="input" aria-label={t("order.category")} value={work.category} onChange={(e) => setWork({ ...work, category: e.target.value })}>
+                {CATEGORIES.map((c) => <option key={c} value={c}>{t(`cat.${c}` as Key)}</option>)}</select>
+            </div>
+            <textarea className="input min-h-24" maxLength={2000} aria-label={t("upload.description")} placeholder={t("upload.descriptionHint")}
+              value={work.description} onChange={(e) => setWork({ ...work, description: e.target.value })} />
+            <button className="btn-primary w-full sm:w-auto" disabled={!file}><IconUpload className="h-4 w-4" />{t("profile.addWork")}</button>
+          </div>
         </form>
       </section>
 

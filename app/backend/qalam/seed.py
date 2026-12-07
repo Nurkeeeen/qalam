@@ -6,7 +6,18 @@
 from datetime import date, timedelta
 
 from .db import Base, SessionLocal, engine
-from .models import DemoPayment, DesignerProfile, Message, Order, OrderResponse, PortfolioItem, Review, Service, User
+from .models import (
+    CustomerReview,
+    DemoPayment,
+    DesignerProfile,
+    Message,
+    Order,
+    OrderResponse,
+    PortfolioItem,
+    Review,
+    Service,
+    User,
+)
 from .security import hash_password
 
 DEMO_PASSWORD = "demo12345"  # noqa: S105 — демо-значение из seed, не секрет
@@ -30,6 +41,25 @@ DESIGNERS = [
      [("Меню + прайс на стену", "menu", 28000), ("10 постов", "social", 25000)]),
 ]
 
+# Вымышленные кейсы для портфолио: (название, описание) по категориям, по два на категорию
+CASES = {
+    "branding": [("Фирменный стиль пекарни", "Задача: выделиться среди сетевых пекарен района. Сделали тёплую палитру, "
+                  "шрифтовой логотип и носители: пакеты, стаканы, вывеска."),
+                 ("Айдентика студии йоги", "Спокойный стиль для соцсетей и абонементов. Гайдлайн на 12 страниц.")],
+    "logo": [("Логотип кофейни", "Три концепции, выбрали минималистичный знак-зерно. Версии для вывески и стаканов."),
+             ("Знак для автосервиса", "Надёжность и скорость: геометрический знак, читается на расстоянии.")],
+    "social": [("Сторис к запуску коллекции", "Серия из 15 сторис с единым шаблоном, редактируется в Canva."),
+               ("Сетка постов для цветочного", "9 постов-сетка и обложки highlights в фирменных цветах.")],
+    "menu": [("Меню летней веранды", "Две страницы, kk/ru, удобная навигация по разделам и ценам."),
+             ("Меню-доска для кофейни", "Настенное меню и прайс, читается с 3 метров.")],
+    "packaging": [("Этикетка для мёда", "Натуральный стиль, kk/ru, место под дату розлива и вес."),
+                  ("Коробка для handmade-мыла", "Крафт-коробка с окном и наклейкой-пломбой.")],
+    "web": [("Лендинг школы английского", "Прототип и дизайн в Figma, адаптив под телефон, форма записи."),
+            ("Интерфейс доставки еды", "Каталог, корзина и оформление заказа: 14 экранов.")],
+    "illustration": [("Маскот для детского кафе", "Персонаж в 6 эмоциях для меню, стикеров и вывески."),
+                     ("Открытки к Наурызу", "Серия из 4 иллюстраций с национальным орнаментом.")],
+}
+
 CUSTOMERS = [("Кофейня «Тестовая»", "customer1@qalam.demo"), ("Магазин «Демо-шоп»", "customer2@qalam.demo"),
              ("ИП Пример", "customer3@qalam.demo")]
 
@@ -49,7 +79,9 @@ def run() -> None:
         p = DesignerProfile(user_id=u.id, bio=bio, city=city, categories=",".join(cats))
         db.add(p)
         for k, c in enumerate(cats * 2, 1):
-            db.add(PortfolioItem(designer_id=u.id, title=f"Работа {k}", image_url=f"placeholder:{c}:{i * 10 + k}", category=c))
+            title, desc = CASES[c][(k - 1) // len(cats) % 2]
+            db.add(PortfolioItem(designer_id=u.id, title=title, description=desc,
+                                 image_url=f"placeholder:{c}:{i * 10 + k}", category=c))
         for title, c, price in services:
             db.add(Service(designer_id=u.id, title=title, category=c, price_kzt=price))
         designers.append(u)
@@ -73,6 +105,9 @@ def run() -> None:
         Order(customer_id=c3.id, title="Этикетка для мёда",
               description="Этикетка на банку 0,5 л, казахский и русский язык, натуральный стиль.",
               category="packaging", budget_kzt=40000, deadline=today + timedelta(days=21)),
+        Order(customer_id=c1.id, title="Срочно: афиша на выходные",
+              description="Афиша для живой музыки в кофейне в субботу. Формат А3 и сторис, kk/ru.",
+              category="social", budget_kzt=15000, deadline=today + timedelta(days=2)),
         Order(customer_id=c1.id, title="Меню для летней веранды",
               description="Меню на 2 страницы, kk/ru, формат А4, печать.", category="menu", budget_kzt=35000,
               deadline=today + timedelta(days=10), designer_id=d[2].id, price_agreed_kzt=30000,
@@ -91,12 +126,16 @@ def run() -> None:
     db.add(OrderResponse(order_id=orders[0].id, designer_id=d[0].id, message="Сделаю 3 варианта, срок 7 дней.", price_kzt=45000))
     db.add(OrderResponse(order_id=orders[0].id, designer_id=d[5].id, message="Есть похожие работы, посмотрите портфолио.", price_kzt=25000))
     db.add(OrderResponse(order_id=orders[1].id, designer_id=d[1].id, message="Шаблоны в Canva, 2 правки.", price_kzt=28000))
-    for o in orders[3:]:
+    for o in orders[4:]:
         db.add(DemoPayment(order_id=o.id, method="kaspi", amount_kzt=o.price_agreed_kzt))
         db.add(Message(order_id=o.id, author_id=o.customer_id, text="Здравствуйте! Отправляю референсы."))
         db.add(Message(order_id=o.id, author_id=o.designer_id, text="Спасибо, приступаю."))
-    db.add(Review(order_id=orders[4].id, author_id=c2.id, designer_id=d[1].id, rating=5, text="Демо-отзыв: всё вовремя."))
-    db.add(Review(order_id=orders[5].id, author_id=c3.id, designer_id=d[5].id, rating=4, text="Демо-отзыв: одна правка."))
+    db.add(Review(order_id=orders[5].id, author_id=c2.id, designer_id=d[1].id, rating=5, text="Демо-отзыв: всё вовремя."))
+    db.add(Review(order_id=orders[6].id, author_id=c3.id, designer_id=d[5].id, rating=4, text="Демо-отзыв: одна правка."))
+    db.add(CustomerReview(order_id=orders[5].id, author_id=d[1].id, customer_id=c2.id, rating=5,
+                          text="Демо-оценка: понятное ТЗ, быстрая обратная связь."))
+    db.add(CustomerReview(order_id=orders[6].id, author_id=d[5].id, customer_id=c3.id, rating=4,
+                          text="Демо-оценка: правки собраны одним списком."))
     db.get(DesignerProfile, d[1].id).rating_avg, db.get(DesignerProfile, d[1].id).rating_count = 5.0, 1
     db.get(DesignerProfile, d[5].id).rating_avg, db.get(DesignerProfile, d[5].id).rating_count = 4.0, 1
     db.commit()

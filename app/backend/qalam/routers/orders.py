@@ -1,6 +1,7 @@
 import os
 import re
 import uuid
+from datetime import date, timedelta
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
@@ -12,16 +13,20 @@ from ..cache import cached
 from ..db import get_db
 from ..models import (
     Attachment,
+    CustomerReview,
     DemoPayment,
     DesignerProfile,
     Message,
     Order,
     OrderResponse,
     Review,
+    Typing,
     User,
 )
+from ..notify import notify
 from ..schemas import (
     AttachmentOut,
+    CustomerReviewIn,
     DemoPaymentIn,
     DemoPaymentOut,
     MessageIn,
@@ -94,15 +99,24 @@ def list_orders(
     category: str | None = None,
     budget_min: int | None = Query(None, ge=0),
     q: str | None = Query(None, max_length=100),
+    deadline_within: int | None = Query(None, ge=1, le=365),
+    sort: str = Query("new", pattern="^(new|budget|deadline)$"),
 ):
     """Публичная биржа: по умолчанию только открытые заказы."""
     if status != "open":
         raise HTTPException(400, "Публично доступны только открытые заказы")
-    return cached(f"orders|{category}|{budget_min}|{q}", lambda: _list_open(db, category, budget_min, q))
+    key = f"orders|{category}|{budget_min}|{q}|{deadline_within}|{sort}"
+    return cached(key, lambda: _list_open(db, category, budget_min, q, deadline_within, sort))
 
 
-def _list_open(db: Session, category: str | None, budget_min: int | None, q: str | None) -> list[OrderOut]:
-    stmt = select(Order).where(Order.status == "open").order_by(Order.created_at.desc())
+ORDER_SORT = {"new": Order.created_at.desc(), "budget": Order.budget_kzt.desc(), "deadline": Order.deadline.asc()}
+
+
+def _list_open(db: Session, category: str | None, budget_min: int | None, q: str | None,
+               deadline_within: int | None = None, sort: str = "new") -> list[OrderOut]:
+    stmt = select(Order).where(Order.status == "open").order_by(ORDER_SORT[sort], Order.id.desc())
+    if deadline_within is not None:
+        stmt = stmt.where(Order.deadline <= date.today() + timedelta(days=deadline_within))
     if category:
         stmt = stmt.where(Order.category == category)
     if budget_min is not None:
@@ -186,6 +200,7 @@ def respond(order_id: int, data: ResponseIn, db: Session = Depends(get_db), user
         raise HTTPException(409, "Вы уже откликнулись на этот заказ")
     r = OrderResponse(order_id=o.id, designer_id=user.id, **data.model_dump())
     db.add(r)
+    notify(db, o.customer_id, "response", o, user)
     db.commit()
     prof = db.get(DesignerProfile, user.id)
     return ResponseOut(
@@ -212,6 +227,7 @@ def accept_response(
     if r is None or r.order_id != o.id:
         raise HTTPException(404, "Отклик не найден")
     o.designer_id, o.price_agreed_kzt, o.status = r.designer_id, r.price_kzt, "awaiting_payment"
+    notify(db, o.designer_id, "accepted", o, user)
     db.commit()
     return to_out(o, db)
 
@@ -229,6 +245,7 @@ def demo_payment(
     amount = o.price_agreed_kzt or o.budget_kzt
     db.add(DemoPayment(order_id=o.id, method=data.method, amount_kzt=amount))
     o.paid, o.status = True, "in_progress"
+    notify(db, o.designer_id, "paid", o, user)
     db.commit()
     return DemoPaymentOut(order_id=o.id, method=data.method, amount_kzt=amount, status=o.status)
 
@@ -243,6 +260,8 @@ def change_status(order_id: int, data: StatusIn, db: Session = Depends(get_db), 
     if user.id != owner_id:
         raise HTTPException(403, "Это действие недоступно вашей роли")
     o.status = data.status
+    other = o.designer_id if user.id == o.customer_id else o.customer_id
+    notify(db, other, "status", o, user, status=data.status)
     db.commit()
     return to_out(o, db)
 
@@ -263,6 +282,11 @@ def post_message(order_id: int, data: MessageIn, db: Session = Depends(get_db), 
         raise HTTPException(409, "Чат открывается после выбора исполнителя")
     m = Message(order_id=o.id, author_id=user.id, text=data.text)
     db.add(m)
+    typing = db.get(Typing, (o.id, user.id))  # сообщение отправлено — «печатает…» больше не показываем
+    if typing is not None:
+        db.delete(typing)
+    other = o.designer_id if user.id == o.customer_id else o.customer_id
+    notify(db, other, "message", o, user)
     db.commit()
     return MessageOut(id=m.id, author_id=user.id, author_name=user.name, text=m.text, created_at=m.created_at)
 
@@ -326,5 +350,23 @@ def leave_review(order_id: int, data: ReviewIn, db: Session = Depends(get_db), u
     prof = db.get(DesignerProfile, o.designer_id)
     if prof:
         prof.rating_avg, prof.rating_count = float(avg), int(cnt)
+    notify(db, o.designer_id, "review", o, user)
     db.commit()
     return {"ok": True, "rating_avg": round(float(avg), 2), "rating_count": int(cnt)}
+
+
+@router.post("/{order_id}/customer-review", status_code=201)
+def review_customer(order_id: int, data: CustomerReviewIn, db: Session = Depends(get_db),
+                    user: User = Depends(require_role("designer"))):
+    """Дизайнер оценивает заказчика после завершения — видно в профиле заказчика."""
+    o = get_order(db, order_id)
+    if o.designer_id != user.id:
+        raise HTTPException(403, "Оценить заказчика может только исполнитель заказа")
+    if o.status != "completed":
+        raise HTTPException(409, "Оценка доступна после завершения заказа")
+    if db.scalar(select(CustomerReview).where(CustomerReview.order_id == o.id)):
+        raise HTTPException(409, "Оценка уже оставлена")
+    db.add(CustomerReview(order_id=o.id, author_id=user.id, customer_id=o.customer_id, rating=data.rating, text=data.text))
+    notify(db, o.customer_id, "review", o, user)
+    db.commit()
+    return {"ok": True}

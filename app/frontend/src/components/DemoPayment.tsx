@@ -40,9 +40,9 @@ export default function DemoPayment({ order, onClose, onPaid }: { order: Order; 
   const cardValid = card.number.length >= 16 && card.exp.length === 4 && card.cvc.length === 3;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="pay-title">
-      <div className="w-full max-w-md animate-fade-up overflow-hidden rounded-t-3xl bg-white shadow-lift sm:rounded-3xl">
-        <div className="bg-amber-100 px-5 py-2 text-center text-sm font-semibold text-amber-900" data-testid="demo-banner">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-night/60 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+      <div className="w-full max-w-md animate-fade-up overflow-hidden rounded-t-3xl bg-surface shadow-lift sm:rounded-3xl">
+        <div className="bg-amber-100 px-5 py-2 text-center text-sm font-semibold text-amber-900 dark:bg-amber-400/15 dark:text-amber-200" data-testid="demo-banner">
           ⚠ {t("pay.demoBanner")}
         </div>
         <div className="space-y-4 p-6">
@@ -60,7 +60,7 @@ export default function DemoPayment({ order, onClose, onPaid }: { order: Order; 
                   <button key={m} onClick={() => setMethod(m)}
                     aria-pressed={method === m}
                     className={`min-h-16 rounded-2xl border-2 px-2 py-3 text-sm font-semibold transition ${method === m ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"}`}>
-                    {m === "kaspi" ? <span className="text-rose-600">Kaspi</span> : m === "halyk" ? <span className="text-emerald-700">Halyk</span> : "💳 " + t("pay.card")}
+                    {m === "kaspi" ? <span className="text-rose-600">Kaspi</span> : m === "halyk" ? <span className="text-emerald-700 dark:text-emerald-300">Halyk</span> : "💳 " + t("pay.card")}
                   </button>
                 ))}
               </div>
@@ -72,7 +72,7 @@ export default function DemoPayment({ order, onClose, onPaid }: { order: Order; 
             <div className="space-y-3 text-center">
               <div className="mx-auto grid h-40 w-40 grid-cols-8 gap-0.5 rounded-lg border p-2" aria-hidden>
                 {Array.from({ length: 64 }, (_, i) => (
-                  <div key={i} className={((i * 7) % 5) % 2 ? "bg-ink" : "bg-white"} />
+                  <div key={i} className={((i * 7) % 5) % 2 ? "bg-night" : "bg-white"} />
                 ))}
               </div>
               <p className="text-sm text-slate-600">{t("pay.kaspiQr")}</p>
@@ -114,7 +114,7 @@ export default function DemoPayment({ order, onClose, onPaid }: { order: Order; 
 
           {step === "success" && (
             <div className="space-y-2 py-4 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-3xl text-emerald-600">✓</div>
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-3xl text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-300">✓</div>
               <p className="text-lg font-semibold">{t("pay.success")}</p>
               <p className="text-sm text-slate-600">{t("pay.successNote")}</p>
             </div>

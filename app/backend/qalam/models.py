@@ -64,6 +64,7 @@ class PortfolioItem(Base):
     title: Mapped[str] = mapped_column(String(160))
     image_url: Mapped[str] = mapped_column(String(500))
     category: Mapped[str] = mapped_column(String(40))
+    description: Mapped[str] = mapped_column(Text, default="")  # описание кейса: задача, решение
 
 
 class Service(Base):
@@ -151,3 +152,54 @@ class Review(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
     author: Mapped[User] = relationship(foreign_keys=[author_id])
+
+
+class Favorite(Base):
+    """Избранное: дизайнеры или заказы, сохранённые пользователем."""
+
+    __tablename__ = "favorites"
+    __table_args__ = (UniqueConstraint("user_id", "kind", "target_id"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))  # designer | order
+    target_id: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Notification(Base):
+    """Уведомление. Текст собирает фронтенд по kind (kk/ru), здесь только факты."""
+
+    __tablename__ = "notifications"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(30))  # response | accepted | paid | status | message | review
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), nullable=True)
+    order_title: Mapped[str] = mapped_column(String(160), default="")
+    actor_name: Mapped[str] = mapped_column(String(120), default="")
+    status: Mapped[str] = mapped_column(String(30), default="")
+    read: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class CustomerReview(Base):
+    """Оценка заказчика дизайнером после завершения заказа — доверие в обе стороны."""
+
+    __tablename__ = "customer_reviews"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), unique=True)
+    author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    customer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    rating: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+    author: Mapped[User] = relationship(foreign_keys=[author_id])
+
+
+class Typing(Base):
+    """Отметка «печатает…» для чата. В БД, а не в памяти: бэкенд работает в нескольких процессах (ADR-004)."""
+
+    __tablename__ = "typing"
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

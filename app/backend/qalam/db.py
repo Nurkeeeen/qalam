@@ -32,6 +32,7 @@ MIGRATIONS = [
     ("users", "consent_at", "DATETIME"),           # RISK-3: время согласия на обработку ПДн
     ("users", "consent_version", "VARCHAR(20)"),   # версия политики, с которой согласился пользователь
     ("users", "deleted_at", "DATETIME"),           # RISK-6: удаление аккаунта (обезличивание)
+    ("portfolio_items", "description", "TEXT DEFAULT ''"),  # описание кейса в портфолио
 ]
 
 

@@ -47,6 +47,8 @@ cd app/frontend; npm ci; npm run dev          # → http://localhost:5173
 8. Интерфейс kk / ru (казахские тексты требуют вычитки носителем языка).
 9. ИИ: автокатегоризация заказа (локальная модель / baseline) и прозрачный подбор дизайнеров (ADR-003).
 
+**Итерация 4 (после MVP, QLM-21…28):** загрузка работ в портфолио с описанием кейса; избранное; уведомления; шаблоны ТЗ; фильтр по городу и «срочные»; профиль заказчика с оценками; чат в реальном времени по WebSocket (ADR-004); тёмная тема и палитра «фиолетовый + коралл». Фото обложек — Unsplash License.
+
 ## Стек
 
 React + Vite + TypeScript + Tailwind · FastAPI + SQLAlchemy + SQLite · pytest, Playwright, k6 · Docker Compose · GitHub Actions (Trivy, OSV-Scanner, gitleaks) · Ollama · Streamlit. Только бесплатное и открытое ПО.
@@ -64,7 +66,7 @@ React + Vite + TypeScript + Tailwind · FastAPI + SQLAlchemy + SQLite · pytest,
 app/backend     — FastAPI (qalam/), тесты (tests/)
 app/frontend    — React + Vite, e2e (e2e/)
 dashboard/      — дашборд проекта (Streamlit, ЛЗ 14)
-docs/adr        — ADR-001…003 (MADR)
+docs/adr        — ADR-001…004 (MADR)
 docs/wiki       — соглашения, сквозные данные, инструкция ИИ-ассистента
 labs/ЛЗ-NN_*    — артефакты и отчёты .docx лабораторных 1–15
 portfolio/      — итоговое портфолио (15 артефактов)

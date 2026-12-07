@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import cache
 from .db import init_db
-from .routers import admin, auth, designers, meta, orders
+from .routers import admin, auth, designers, meta, orders, realtime, social
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("qalam")
@@ -58,5 +58,6 @@ def startup() -> None:
     init_db()
 
 
-for r in (auth.router, designers.router, orders.router, admin.router, meta.router):
+for r in (auth.router, designers.router, designers.media, orders.router, social.router, realtime.router,
+          admin.router, meta.router):
     app.include_router(r)

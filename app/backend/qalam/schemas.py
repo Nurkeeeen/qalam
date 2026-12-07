@@ -47,6 +47,7 @@ class PortfolioIn(Strict):
     title: str = Field(min_length=1, max_length=160)
     image_url: str = Field(max_length=500)
     category: Category
+    description: str = Field(default="", max_length=2000)
 
 
 class PortfolioOut(PortfolioIn):
@@ -199,3 +200,48 @@ class MatchOut(BaseModel):
     name: str
     score: float
     reason: str
+
+
+class FavoriteIn(Strict):
+    kind: Literal["designer", "order"]
+    target_id: int = Field(gt=0)
+
+
+class FavoriteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    kind: str
+    target_id: int
+
+
+class NotificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    kind: str
+    order_id: int | None
+    order_title: str
+    actor_name: str
+    status: str
+    read: bool
+    created_at: datetime
+
+
+class NotificationsOut(BaseModel):
+    unread: int
+    items: list[NotificationOut]
+
+
+class CustomerReviewIn(Strict):
+    rating: int = Field(ge=1, le=5)
+    text: str = Field(default="", max_length=2000)
+
+
+class CustomerProfileOut(BaseModel):
+    id: int
+    name: str
+    member_since: datetime
+    orders_total: int
+    orders_completed: int
+    rating_avg: float
+    rating_count: int
+    reviews: list[ReviewOut]
+    open_orders: list["OrderOut"]
