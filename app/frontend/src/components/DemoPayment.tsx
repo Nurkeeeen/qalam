@@ -40,8 +40,8 @@ export default function DemoPayment({ order, onClose, onPaid }: { order: Order; 
   const cardValid = card.number.length >= 16 && card.exp.length === 4 && card.cvc.length === 3;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4" role="dialog" aria-modal="true" aria-labelledby="pay-title">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 backdrop-blur-sm sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="pay-title">
+      <div className="w-full max-w-md animate-fade-up overflow-hidden rounded-t-3xl bg-white shadow-lift sm:rounded-3xl">
         <div className="bg-amber-100 px-5 py-2 text-center text-sm font-semibold text-amber-900" data-testid="demo-banner">
           ⚠ {t("pay.demoBanner")}
         </div>
@@ -58,12 +58,13 @@ export default function DemoPayment({ order, onClose, onPaid }: { order: Order; 
               <div className="grid grid-cols-3 gap-2">
                 {(["kaspi", "card", "halyk"] as Method[]).map((m) => (
                   <button key={m} onClick={() => setMethod(m)}
-                    className={`rounded-xl border-2 px-2 py-3 text-sm font-semibold ${method === m ? "border-brand-500 bg-brand-50" : "border-slate-200"}`}>
+                    aria-pressed={method === m}
+                    className={`min-h-16 rounded-2xl border-2 px-2 py-3 text-sm font-semibold transition ${method === m ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"}`}>
                     {m === "kaspi" ? <span className="text-rose-600">Kaspi</span> : m === "halyk" ? <span className="text-emerald-700">Halyk</span> : "💳 " + t("pay.card")}
                   </button>
                 ))}
               </div>
-              <button className="btn-primary w-full" onClick={() => setStep("form")}>→</button>
+              <button className="btn-primary btn-lg w-full" onClick={() => setStep("form")}>{t("pay.next")} →</button>
             </>
           )}
 

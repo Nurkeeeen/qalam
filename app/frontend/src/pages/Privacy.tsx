@@ -31,13 +31,18 @@ const TEXT = {
 export default function Privacy() {
   const { lang, t } = useI18n();
   return (
-    <article className="card mx-auto max-w-3xl space-y-4">
-      <h1 className="text-2xl font-bold">{t("footer.privacy")}</h1>
-      <p className="text-xs text-slate-500">v{PRIVACY_VERSION}</p>
-      {TEXT[lang].map(([h, p]) => (
-        <section key={h}>
-          <h2 className="font-semibold">{h}</h2>
-          <p className="text-sm text-slate-700">{p}</p>
+    <article className="card mx-auto max-w-3xl space-y-6 sm:p-10">
+      <header className="border-b border-slate-100 pb-4">
+        <h1 className="page-title">{t("footer.privacy")}</h1>
+        <p className="mt-1 text-xs text-ink-mute">v{PRIVACY_VERSION}</p>
+      </header>
+      {TEXT[lang].map(([h, p], i) => (
+        <section key={h} className="flex gap-4">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{i + 1}</span>
+          <div>
+            <h2 className="text-base font-bold">{h}</h2>
+            <p className="mt-1 leading-relaxed text-ink-soft">{p}</p>
+          </div>
         </section>
       ))}
     </article>

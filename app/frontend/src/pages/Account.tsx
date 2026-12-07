@@ -1,15 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useI18n } from "../i18n";
-import { ErrorBox } from "../components/ui";
+import { IconShield } from "../components/icons";
+import { Avatar, ErrorBox, PageHeader } from "../components/ui";
 import { PRIVACY_VERSION } from "./Privacy";
 
 export default function Account() {
   const { t } = useI18n();
   const { user, logout } = useAuth();
-  const nav = useNavigate();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,29 +19,43 @@ export default function Account() {
     setError(null);
     try {
       await api("/api/auth/me", { method: "DELETE", json: { password } });
-      logout();
       alert(t("account.deleted"));
-      nav("/");
+      // В react-router 7 navigate() — отложенный transition, а logout() срабатывает сразу,
+      // и RequireAuth успевал увести на /login (найдено e2e-тестом). После удаления аккаунта
+      // делаем выход и полную перезагрузку на главную — состояние гарантированно чистое.
+      logout();
+      window.location.replace("/");
     } catch (err) { setError((err as Error).message); }
   };
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-3xl font-bold">{t("account.title")}</h1>
-      <section className="card space-y-1 text-sm">
-        <p><b>{user?.name}</b> · {user?.email}</p>
-        <p className="text-slate-500">{t("account.consentInfo")} {PRIVACY_VERSION} · <Link to="/privacy" className="text-brand-600 underline">{t("footer.privacy")}</Link></p>
+      <PageHeader title={t("account.title")} />
+      <section className="card flex flex-wrap items-center gap-4">
+        {user && <Avatar name={user.name} size="lg" />}
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-xl font-bold">{user?.name}</p>
+          <p className="truncate text-ink-mute">{user?.email}</p>
+        </div>
       </section>
-      <form onSubmit={remove} className="card space-y-3 border-rose-200">
-        <h2 className="text-xl font-semibold text-rose-700">{t("account.deleteTitle")}</h2>
-        <p className="text-sm text-slate-700">{t("account.deleteText")}</p>
+      <section className="card flex gap-3">
+        <IconShield className="h-6 w-6 shrink-0 text-brand-600" />
+        <p className="text-sm text-ink-soft">{t("account.consentInfo")} <b>{PRIVACY_VERSION}</b> · <Link to="/privacy" className="link">{t("footer.privacy")}</Link></p>
+      </section>
+      <form onSubmit={remove} className="card space-y-4 border-rose-200">
+        <div>
+          <h2 className="text-lg font-bold text-rose-700">{t("account.deleteTitle")}</h2>
+          <p className="mt-1 text-sm text-ink-soft">{t("account.deleteText")}</p>
+        </div>
         <ErrorBox error={error} />
-        <label className="label" htmlFor="pw-del">{t("account.passwordConfirm")}</label>
-        <input id="pw-del" className="input" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} /> {t("account.deleteTitle")}?
+        <div>
+          <label className="label" htmlFor="pw-del">{t("account.passwordConfirm")}</label>
+          <input id="pw-del" className="input" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+        <label className="flex cursor-pointer items-center gap-3 text-sm">
+          <input type="checkbox" className="h-5 w-5 accent-rose-600" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} /> {t("account.deleteTitle")}?
         </label>
-        <button className="btn w-full bg-rose-600 text-white hover:bg-rose-700" disabled={!confirm || !password}>{t("account.deleteBtn")}</button>
+        <button className="btn-danger w-full" disabled={!confirm || !password}>{t("account.deleteBtn")}</button>
       </form>
     </div>
   );

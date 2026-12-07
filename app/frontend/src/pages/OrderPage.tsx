@@ -1,18 +1,46 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, downloadFile, type Attachment, type Match, type Message, type Order, type OrderResponse } from "../api";
 import { useAuth } from "../auth";
 import { fmtKzt, useI18n, type Key } from "../i18n";
 import DemoPayment from "../components/DemoPayment";
-import { CategoryChip, ErrorBox, Stars, StatusBadge } from "../components/ui";
+import { IconArrowRight, IconChat, IconCheck, IconClock, IconFile, IconSparkles, IconUpload, IconWallet } from "../components/icons";
+import { useToast } from "../components/toast";
+import { Avatar, CategoryChip, EmptyState, ErrorBox, Stars, StatusBadge } from "../components/ui";
 
 const FLOW = ["open", "awaiting_payment", "in_progress", "review", "completed"];
+
+function Progress({ status }: { status: string }) {
+  const { t } = useI18n();
+  const step = FLOW.indexOf(status);
+  return (
+    <ol className="grid grid-cols-5 gap-1" aria-label="status">
+      {FLOW.map((s, i) => {
+        const done = i < step, current = i === step;
+        return (
+          <li key={s} className="flex flex-col items-center gap-1.5 text-center">
+            <div className="flex w-full items-center">
+              <span className={`h-0.5 flex-1 ${i === 0 ? "opacity-0" : i <= step ? "bg-brand-500" : "bg-slate-200"}`} />
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ring-4 ring-white
+                ${done ? "bg-brand-500 text-white" : current ? "bg-brand-500 text-white shadow-[0_0_0_4px_theme(colors.brand.100)]" : "bg-slate-100 text-ink-mute"}`}>
+                {done ? <IconCheck className="h-4 w-4" /> : i + 1}
+              </span>
+              <span className={`h-0.5 flex-1 ${i === FLOW.length - 1 ? "opacity-0" : i < step ? "bg-brand-500" : "bg-slate-200"}`} />
+            </div>
+            <span className={`text-[11px] leading-tight sm:text-xs ${current ? "font-semibold text-ink" : "text-ink-mute"}`}>{t(`status.${s}` as Key)}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 export default function OrderPage() {
   const { id } = useParams();
   const oid = Number(id);
   const { t } = useI18n();
   const { user } = useAuth();
+  const toast = useToast();
   const [o, setO] = useState<Order | null>(null);
   const [responses, setResponses] = useState<OrderResponse[]>([]);
   const [msgs, setMsgs] = useState<Message[]>([]);
@@ -23,14 +51,15 @@ export default function OrderPage() {
   const [text, setText] = useState("");
   const [resp, setResp] = useState({ message: "", price_kzt: 0 });
   const [review, setReview] = useState({ rating: 5, text: "", done: false });
+  const chatEnd = useRef<HTMLDivElement>(null);
 
   const isCustomer = !!user && o?.customer_id === user.id;
   const isDesigner = !!user && o?.designer_id === user.id;
   const participant = isCustomer || isDesigner || user?.role === "admin";
 
-  const run = async (fn: () => Promise<unknown>) => {
+  const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setError(null);
-    try { await fn(); } catch (e) { setError((e as Error).message); }
+    try { await fn(); if (ok) toast(ok); } catch (e) { setError((e as Error).message); toast((e as Error).message, "error"); }
   };
 
   const load = useCallback(async () => {
@@ -50,157 +79,204 @@ export default function OrderPage() {
   }, [oid, user]);
 
   useEffect(() => { load().catch((e) => setError(e.message)); }, [load]);
+  useEffect(() => { chatEnd.current?.scrollIntoView({ block: "nearest" }); }, [msgs.length]);
 
-  if (!o) return error ? <ErrorBox error={error} /> : <p>{t("common.loading")}</p>;
+  if (!o) return error ? <ErrorBox error={error} /> : <div className="grid gap-6 lg:grid-cols-[1fr_340px]"><div className="skeleton h-96" /><div className="skeleton h-64" /></div>;
 
-  const setStatus = (status: string) => run(async () => { setO(await api<Order>(`/api/orders/${oid}/status`, { method: "POST", json: { status } })); });
+  const setStatus = (status: string) => run(async () => { setO(await api<Order>(`/api/orders/${oid}/status`, { method: "POST", json: { status } })); }, t("toast.status"));
   const sendMsg = (e: FormEvent) => { e.preventDefault(); run(async () => { await api(`/api/orders/${oid}/messages`, { method: "POST", json: { text } }); setText(""); await load(); }); };
-  const respond = (e: FormEvent) => { e.preventDefault(); run(async () => { await api(`/api/orders/${oid}/responses`, { method: "POST", json: resp }); await load(); }); };
-  const accept = (rid: number) => run(async () => { await api(`/api/orders/${oid}/responses/${rid}/accept`, { method: "POST" }); await load(); });
+  const respond = (e: FormEvent) => { e.preventDefault(); run(async () => { await api(`/api/orders/${oid}/responses`, { method: "POST", json: resp }); await load(); }, t("toast.responded")); };
+  // После выбора исполнителя следующий шаг — оплата: поднимаем экран к панели с кнопкой
+  const accept = (rid: number) => run(async () => {
+    await api(`/api/orders/${oid}/responses/${rid}/accept`, { method: "POST" });
+    await load();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, t("toast.accepted"));
   const upload = (file: File) => run(async () => {
     const fd = new FormData();
     fd.append("file", file);
     await api(`/api/orders/${oid}/files`, { method: "POST", body: fd });
     await load();
-  });
+  }, t("toast.uploaded"));
   const sendReview = (e: FormEvent) => { e.preventDefault(); run(async () => { await api(`/api/orders/${oid}/review`, { method: "POST", json: { rating: review.rating, text: review.text } }); setReview({ ...review, done: true }); }); };
-  const step = FLOW.indexOf(o.status);
   const alreadyResponded = responses.some((r) => r.designer_id === user?.id);
 
+  // Главное действие для текущей роли и статуса — одна заметная кнопка
+  const hasActions = (isCustomer && ["awaiting_payment", "review", "open"].includes(o.status)) || (isDesigner && o.status === "in_progress");
+  const actions = hasActions && (
+    <div className="grid gap-2">
+      {isCustomer && o.status === "awaiting_payment" && <button className="btn-primary btn-lg" onClick={() => setPaying(true)}><IconWallet className="h-5 w-5" /> {t("order.pay")}</button>}
+      {isDesigner && o.status === "in_progress" && <button className="btn-primary btn-lg" onClick={() => setStatus("review")}>{t("order.toReview")}</button>}
+      {isCustomer && o.status === "review" && <>
+        <button className="btn-primary btn-lg" onClick={() => setStatus("completed")}><IconCheck className="h-5 w-5" /> {t("order.complete")}</button>
+        <button className="btn-ghost" onClick={() => setStatus("in_progress")}>{t("order.rework")}</button>
+      </>}
+      {isCustomer && o.status === "open" && <button className="btn-ghost text-rose-600 hover:border-rose-200 hover:bg-rose-50" onClick={() => setStatus("cancelled")}>{t("order.cancel")}</button>}
+    </div>
+  );
+
   return (
-    <div className="space-y-6">
-      {paying && <DemoPayment order={o} onClose={() => setPaying(false)} onPaid={(fresh) => { setO(fresh); load(); }} />}
+    <div className="space-y-5">
+      <Link to={user ? "/me/orders" : "/orders"} className="inline-flex items-center gap-1 text-sm text-ink-mute hover:text-ink">
+        <IconArrowRight className="h-4 w-4 rotate-180" /> {t("order.back")}
+      </Link>
       <ErrorBox error={error} />
 
-      <section className="card space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">{o.title}</h1>
-            <p className="text-sm text-slate-500">{o.customer_name} · {t("common.deadline")}: {o.deadline}</p>
-          </div>
-          <div className="text-right">
-            <div className="text-2xl font-bold">{fmtKzt(o.budget_kzt)}</div>
-            <StatusBadge status={o.status} />
-          </div>
-        </div>
-        <CategoryChip cat={o.category} />
-        <p className="whitespace-pre-line">{o.description}</p>
-        {o.status !== "cancelled" && (
-          <ol className="flex flex-wrap gap-2 pt-2 text-xs" aria-label="status">
-            {FLOW.map((s, i) => (
-              <li key={s} className={`rounded-full px-3 py-1 ${i <= step ? "bg-brand-500 text-white" : "bg-slate-100 text-slate-500"}`}>{t(`status.${s}` as Key)}</li>
-            ))}
-          </ol>
-        )}
-        {o.designer_name && (
-          <p className="text-sm">{t("order.designer")}: <Link className="font-semibold text-brand-600" to={`/designers/${o.designer_id}`}>{o.designer_name}</Link> · {t("order.agreedPrice")}: <b>{fmtKzt(o.price_agreed_kzt)}</b></p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          {isCustomer && o.status === "awaiting_payment" && <button className="btn-primary" onClick={() => setPaying(true)}>💳 {t("order.pay")}</button>}
-          {isDesigner && o.status === "in_progress" && <button className="btn-primary" onClick={() => setStatus("review")}>{t("order.toReview")}</button>}
-          {isCustomer && o.status === "review" && <>
-            <button className="btn-primary" onClick={() => setStatus("completed")}>{t("order.complete")}</button>
-            <button className="btn-ghost" onClick={() => setStatus("in_progress")}>{t("order.rework")}</button>
-          </>}
-          {isCustomer && o.status === "open" && <button className="btn-ghost" onClick={() => setStatus("cancelled")}>{t("order.cancel")}</button>}
-        </div>
-      </section>
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
+        {/* ===== Основная колонка ===== */}
+        <div className="space-y-5">
+          <section className="card space-y-4">
+            <div className="flex flex-wrap items-center gap-2"><StatusBadge status={o.status} /><CategoryChip cat={o.category} /></div>
+            <h1 className="text-2xl font-extrabold leading-tight sm:text-3xl">{o.title}</h1>
+            <p className="whitespace-pre-line leading-relaxed text-ink-soft">{o.description}</p>
+            {o.status !== "cancelled" && (
+              <div className="rounded-xl bg-canvas p-4">
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-mute">{t("order.progress")}</p>
+                <Progress status={o.status} />
+              </div>
+            )}
+          </section>
 
-      {isCustomer && o.status === "open" && matches.length > 0 && (
-        <section className="card">
-          <h2 className="text-lg font-semibold">✨ {t("order.match")}</h2>
-          <p className="mb-3 text-xs text-slate-500">{t("order.matchNote")}</p>
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {matches.map((m) => (
-              <li key={m.designer_id} className="rounded-lg border border-slate-200 p-3 text-sm">
-                <Link to={`/designers/${m.designer_id}`} className="font-semibold text-brand-600">{m.name}</Link>
-                <span className="ml-2 text-slate-400">{Math.round(m.score * 100)}%</span>
-                <p className="text-xs text-slate-500">{m.reason}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {o.status === "open" && (isCustomer || responses.length > 0) && (
-        <section className="card">
-          <h2 className="mb-3 text-lg font-semibold">{t("common.responses")} ({o.responses_count})</h2>
-          <ul className="space-y-3">
-            {responses.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3">
-                <div>
-                  <Link to={`/designers/${r.designer_id}`} className="font-semibold">{r.designer_name}</Link> <Stars value={r.designer_rating} />
-                  <p className="text-sm">{r.message}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <b>{fmtKzt(r.price_kzt)}</b>
-                  {isCustomer && <button className="btn-primary" onClick={() => accept(r.id)}>{t("order.accept")}</button>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {user?.role === "designer" && o.status === "open" && !alreadyResponded && (
-        <form onSubmit={respond} className="card space-y-3">
-          <h2 className="text-lg font-semibold">{t("order.respond")}</h2>
-          <textarea className="input" required minLength={5} placeholder={t("order.message")} value={resp.message} onChange={(e) => setResp({ ...resp, message: e.target.value })} />
-          <div className="flex gap-3">
-            <input className="input" type="number" min={1} required placeholder={t("order.yourPrice")} aria-label={t("order.yourPrice")} value={resp.price_kzt || ""} onChange={(e) => setResp({ ...resp, price_kzt: Number(e.target.value) })} />
-            <button className="btn-primary">{t("order.respond")}</button>
-          </div>
-        </form>
-      )}
-
-      {participant && (
-        o.designer_id ? (
-          <div className="grid gap-6 lg:grid-cols-3">
-            <section className="card lg:col-span-2">
-              <h2 className="mb-3 text-lg font-semibold">{t("order.chat")}</h2>
-              <ul className="mb-3 max-h-80 space-y-2 overflow-y-auto">
-                {msgs.map((m) => (
-                  <li key={m.id} className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${m.author_id === user?.id ? "ml-auto bg-brand-500 text-white" : "bg-slate-100"}`}>
-                    <div className="text-xs opacity-70">{m.author_name}</div>{m.text}
+          {isCustomer && o.status === "open" && matches.length > 0 && (
+            <section className="card space-y-3 border-brand-100 bg-gradient-to-br from-white to-brand-50/60">
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-bold"><IconSparkles className="h-5 w-5 text-brand-600" /> {t("order.match")}</h2>
+                <p className="text-xs text-ink-mute">{t("order.matchNote")}</p>
+              </div>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {matches.map((m) => (
+                  <li key={m.designer_id}>
+                    <Link to={`/designers/${m.designer_id}`} className="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-slate-200/80 transition hover:ring-brand-300">
+                      <Avatar name={m.name} size="sm" />
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{m.name}</span><span className="block truncate text-xs text-ink-mute">{m.reason}</span></span>
+                      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">{Math.round(m.score * 100)}%</span>
+                    </Link>
                   </li>
                 ))}
               </ul>
-              <form onSubmit={sendMsg} className="flex gap-2">
-                <input className="input" required value={text} onChange={(e) => setText(e.target.value)} aria-label={t("order.chat")} />
+            </section>
+          )}
+
+          {o.status === "open" && (isCustomer || responses.length > 0) && (
+            <section className="card space-y-3">
+              <h2 className="text-lg font-bold">{t("common.responses")} <span className="text-ink-mute">({o.responses_count})</span></h2>
+              {responses.length === 0 ? <p className="muted">{t("order.noResponses")}</p> : (
+                <ul className="space-y-3">
+                  {responses.map((r) => (
+                    <li key={r.id} className="rounded-xl border border-slate-200/80 p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <Link to={`/designers/${r.designer_id}`} className="flex items-center gap-3">
+                          <Avatar name={r.designer_name} />
+                          <span><span className="block font-semibold hover:text-brand-700">{r.designer_name}</span><Stars value={r.designer_rating} /></span>
+                        </Link>
+                        <span className="font-display text-xl font-extrabold">{fmtKzt(r.price_kzt)}</span>
+                      </div>
+                      <p className="mt-3 text-sm text-ink-soft">{r.message}</p>
+                      {isCustomer && <button className="btn-primary mt-3 w-full sm:w-auto" onClick={() => accept(r.id)}>{t("order.accept")}</button>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {user?.role === "designer" && o.status === "open" && !alreadyResponded && (
+            <form onSubmit={respond} className="card space-y-3">
+              <h2 className="text-lg font-bold">{t("order.respond")}</h2>
+              <div><label className="label" htmlFor="r-msg">{t("order.message")}</label>
+                <textarea id="r-msg" className="input" required minLength={5} value={resp.message} onChange={(e) => setResp({ ...resp, message: e.target.value })} /></div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div className="flex-1"><label className="label" htmlFor="r-price">{t("order.yourPrice")}</label>
+                  <input id="r-price" className="input" type="number" min={1} required inputMode="numeric" aria-label={t("order.yourPrice")} value={resp.price_kzt || ""} onChange={(e) => setResp({ ...resp, price_kzt: Number(e.target.value) })} /></div>
+                <button className="btn-primary">{t("order.respond")}</button>
+              </div>
+            </form>
+          )}
+
+          {participant && (o.designer_id ? (
+            <div className="grid gap-5 xl:grid-cols-[1fr_260px]">
+              <section className="card flex flex-col">
+                <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><IconChat className="h-5 w-5 text-brand-600" />{t("order.chat")}</h2>
+                <div className="mb-3 max-h-96 min-h-32 flex-1 space-y-2 overflow-y-auto rounded-xl bg-canvas p-3">
+                  {msgs.length === 0 ? <p className="py-8 text-center text-sm text-ink-mute">{t("order.noMessages")}</p> : msgs.map((m) => {
+                    const mine = m.author_id === user?.id;
+                    return (
+                      <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                        <div className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm shadow-sm ${mine ? "rounded-br-md bg-brand-500 text-white" : "rounded-bl-md bg-white"}`}>
+                          {!mine && <div className="mb-0.5 text-xs font-semibold text-brand-700">{m.author_name}</div>}{m.text}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div ref={chatEnd} />
+                </div>
+                <form onSubmit={sendMsg} className="flex gap-2">
+                  <input className="input" required value={text} onChange={(e) => setText(e.target.value)} aria-label={t("order.chat")} placeholder={t("order.typeMessage")} />
+                  <button className="btn-primary">{t("common.send")}</button>
+                </form>
+              </section>
+              <section className="card">
+                <h2 className="mb-3 flex items-center gap-2 text-lg font-bold"><IconFile className="h-5 w-5 text-brand-600" />{t("order.files")}</h2>
+                {files.length === 0 ? <p className="mb-3 text-sm text-ink-mute">{t("order.noFiles")}</p> : (
+                  <ul className="mb-3 space-y-1.5">
+                    {files.map((f) => (
+                      <li key={f.id}>
+                        <button className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-canvas" onClick={() => downloadFile(oid, f)}>
+                          <IconFile className="h-4 w-4 shrink-0 text-ink-mute" /><span className="flex-1 truncate font-medium text-brand-700">{f.filename}</span>
+                          <span className="text-xs text-ink-mute">{Math.ceil(f.size / 1024)} KB</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <label className="btn-ghost w-full cursor-pointer">
+                  <IconUpload className="h-4 w-4" /> {t("order.upload")}
+                  <input type="file" className="sr-only" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+                </label>
+              </section>
+            </div>
+          ) : (
+            <EmptyState icon={<IconChat className="h-6 w-6" />} title={t("order.chat")} text={t("order.chatLocked")} />
+          ))}
+
+          {isCustomer && o.status === "completed" && (
+            review.done ? <div className="card flex items-center gap-3 text-emerald-700"><IconCheck className="h-5 w-5" />{t("order.reviewThanks")}</div> : (
+              <form onSubmit={sendReview} className="card space-y-3">
+                <h2 className="text-lg font-bold">{t("order.leaveReview")}</h2>
+                <div className="flex gap-1" role="radiogroup" aria-label={t("order.rating")}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button type="button" key={n} role="radio" aria-checked={review.rating === n} aria-label={`${n}`} onClick={() => setReview({ ...review, rating: n })}
+                      className={`text-4xl leading-none transition hover:scale-110 ${n <= review.rating ? "text-sun" : "text-slate-200"}`}>★</button>
+                  ))}
+                </div>
+                <textarea className="input" aria-label={t("order.leaveReview")} value={review.text} onChange={(e) => setReview({ ...review, text: e.target.value })} />
                 <button className="btn-primary">{t("common.send")}</button>
               </form>
-            </section>
-            <section className="card">
-              <h2 className="mb-3 text-lg font-semibold">{t("order.files")}</h2>
-              <ul className="mb-3 space-y-1 text-sm">
-                {files.map((f) => (
-                  <li key={f.id}><button className="text-brand-600 hover:underline" onClick={() => downloadFile(oid, f)}>📎 {f.filename}</button> <span className="text-xs text-slate-400">{Math.ceil(f.size / 1024)} KB</span></li>
-                ))}
-              </ul>
-              <label className="btn-ghost cursor-pointer">
-                {t("order.upload")}
-                <input type="file" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
-              </label>
-            </section>
-          </div>
-        ) : <p className="text-sm text-slate-500">{t("order.chatLocked")}</p>
-      )}
+            )
+          )}
+        </div>
 
-      {isCustomer && o.status === "completed" && (
-        review.done ? <p className="card text-emerald-700">{t("order.reviewThanks")}</p> : (
-          <form onSubmit={sendReview} className="card space-y-3">
-            <h2 className="text-lg font-semibold">{t("order.leaveReview")}</h2>
-            <div className="flex gap-1" role="radiogroup" aria-label={t("order.rating")}>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button type="button" key={n} aria-label={`${n}`} onClick={() => setReview({ ...review, rating: n })}
-                  className={`text-3xl ${n <= review.rating ? "text-sun" : "text-slate-300"}`}>★</button>
-              ))}
-            </div>
-            <textarea className="input" value={review.text} onChange={(e) => setReview({ ...review, text: e.target.value })} />
-            <button className="btn-primary">{t("common.send")}</button>
-          </form>
-        )
-      )}
+        {/* ===== Боковая панель: деньги, срок, участники, действие ===== */}
+        <aside className="card order-first space-y-4 lg:sticky lg:top-24 lg:order-none">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-mute">{o.price_agreed_kzt ? t("order.agreedPrice") : t("common.budget")}</p>
+            <p className="font-display text-3xl font-extrabold">{fmtKzt(o.price_agreed_kzt ?? o.budget_kzt)}</p>
+            {o.price_agreed_kzt && o.price_agreed_kzt !== o.budget_kzt && <p className="text-xs text-ink-mute">{t("common.budget")}: {fmtKzt(o.budget_kzt)}</p>}
+          </div>
+          <dl className={`space-y-2.5 border-t border-slate-100 pt-4 text-sm ${hasActions ? "border-b pb-4" : ""}`}>
+            <div className="flex items-center justify-between gap-2"><dt className="inline-flex items-center gap-1.5 text-ink-mute"><IconClock className="h-4 w-4" />{t("common.deadline")}</dt><dd className="font-semibold">{o.deadline}</dd></div>
+            <div className="flex items-center justify-between gap-2"><dt className="text-ink-mute">{t("order.customer")}</dt><dd className="truncate font-semibold">{o.customer_name}</dd></div>
+            {o.designer_name && (
+              <div className="flex items-center justify-between gap-2"><dt className="text-ink-mute">{t("order.designer")}</dt>
+                <dd><Link className="font-semibold text-brand-700 hover:underline" to={`/designers/${o.designer_id}`}>{o.designer_name}</Link></dd></div>
+            )}
+            <div className="flex items-center justify-between gap-2"><dt className="text-ink-mute">{t("common.responses")}</dt><dd className="font-semibold">{o.responses_count}</dd></div>
+          </dl>
+          {actions}
+        </aside>
+      </div>
+      {/* Модальное окно — последним в DOM: правильный порядок фокуса и чтения */}
+      {paying && <DemoPayment order={o} onClose={() => setPaying(false)} onPaid={(fresh) => { setO(fresh); load(); }} />}
     </div>
   );
 }
