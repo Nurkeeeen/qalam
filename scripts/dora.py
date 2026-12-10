@@ -2,7 +2,7 @@
 
 Режимы:
   python scripts/dora.py git  <папка_вывода>   — по локальной истории git (теги v* = развёртывания)
-  python scripts/dora.py github <папка_вывода> — по GitHub API (нужны GITHUB_TOKEN и GITHUB_REPO)
+  python scripts/dora.py github <папка_вывода> — по GitHub API (нужен GITHUB_REPO; GITHUB_TOKEN — для приватного репозитория)
 
 Определения (как в отчётах DORA, адаптированы под учебный проект):
   * Deployment frequency — число успешных развёртываний в неделю.
@@ -66,8 +66,10 @@ def git_mode() -> dict:
 
 
 def gh(path: str):
-    req = urllib.request.Request(f"https://api.github.com{path}", headers={
-        "Authorization": f"Bearer {os.environ['GITHUB_TOKEN']}", "Accept": "application/vnd.github+json", "User-Agent": "qalam-dora"})
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "qalam-dora"}
+    if os.environ.get("GITHUB_TOKEN"):  # для публичного репозитория токен не обязателен (лимит 60 запросов/ч)
+        headers["Authorization"] = f"Bearer {os.environ['GITHUB_TOKEN']}"
+    req = urllib.request.Request(f"https://api.github.com{path}", headers=headers)
     with urllib.request.urlopen(req) as r:  # noqa: S310 — фиксированный адрес GitHub API
         return json.loads(r.read())
 
